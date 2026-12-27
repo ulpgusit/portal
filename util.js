@@ -1,5 +1,5 @@
 /* Fungsi kecil yang dipakai portal dan admin. */
-import { PUBLIK_AWAL, ADMINISTRASI_AWAL } from "./config.js";
+import { PUBLIK_AWAL, ADMINISTRASI_AWAL, LOGO } from "./config.js";
 export const $ = (s, el = document) => el.querySelector(s);
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const HARI = 864e5;
@@ -72,6 +72,12 @@ export function perKategori(daftar) {
   for (const l of daftar) { const k = l.kat || ""; m.set(k, [...(m.get(k) || []), l]); }
   return [...m].sort((a, b) => !a[0] - !b[0]);
 }
+/** Logo aplikasi: alamat yang diisi admin, atau logo bawaan yang dikenali dari alamat linknya. */
+export function logoLink(l) {
+  const sendiri = urlAman(l.logo), u = String(l.url || "").toLowerCase();
+  const bawaan = LOGO.find(([k]) => u.includes(k));
+  return sendiri ? { src: sendiri } : bawaan ? { src: "assets/logo/" + bawaan[1] } : null;
+}
 export const kartuNyala = (publik, id) => publik.kartu?.[id] !== false;
 
 const I = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -88,6 +94,9 @@ export const IKON = {
   orang: I('<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/>'),
   surat: I('<path d="M3.500 6h17v12.500h-17z"/><path d="m4 6.500 8 6.500 8-6.500"/>'),
   tautan: I('<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700L12 7"/><path d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700L12 17"/>'),
+  mata: I('<path d="M2 12s3.500-6.500 10-6.500S22 12 22 12s-3.500 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  sasaran: I('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/><path d="m12 12 8-8"/>'),
+  kotak: I('<path d="m12 3 8.500 4.500v9L12 21l-8.500-4.500v-9z"/><path d="M3.500 7.500 12 12l8.500-4.500M12 12v9"/>'),
   tambah: I('<path d="M12 5v14M5 12h14"/>'),
   tutup: I('<path d="m6 6 12 12M18 6 6 18"/>'),
   kamera: I('<path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.300"/>'),

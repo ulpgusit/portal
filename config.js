@@ -43,6 +43,13 @@ export const PUBLIK_AWAL = {
   ]
 };
 
+/* Logo bawaan. Kiri: potongan alamat aplikasinya (huruf kecil). Kanan: berkas di assets/logo.
+   Logo aplikasi lain bisa diisi di Admin > Link. */
+export const LOGO = [
+  ["ulpgusit.github.io/ugd", "ugd.svg"], ["ulpgusit.github.io/datagardu", "data-gardu.png"], ["ulpgusit.github.io/meggertrafo", "megger-trafo.png"],
+  ["ulpgusit.github.io/asset-tagging", "tagging-aset.svg"], ["ngasiik.netlify.app", "tagging-aset.svg"], ["ulpgusit.github.io/asetjtm", "peta-aset.svg"]
+];
+
 /* Isi awal kartu Administrasi Teknik, disalin dari teknikulpgunungsitoli.carrd.co pada 27 Desember 2026.
    Dipakai sampai admin menyimpan perubahan pertama di menu Link atau Kartu beranda. */
 const lembar = (id, gid) => `https://docs.google.com/spreadsheets/d/${id}/edit?gid=${gid}#gid=${gid}`;
@@ -65,8 +72,8 @@ export const ADMINISTRASI_AWAL = [
   [data, "section", "Section dan Lateral", "Daftar lateral, penyulang, dan koordinat", lembar("1at_3TyUuLBl24yRNJ0h07j8Km6oVHQjIlmJ6C-hf37M", "1122282950"), "tiang"],
   [data, "proteksi", "Proteksi UP2D Sumut", "Setelan proteksi GI, GH, dan recloser", lembar("1TX92cac4LCCMQx90f9h_XZr_huhu_h8yq7UYkjE8j6Q", "1396370217"), "perisai"],
   [data, "material", "Katalog Material AGO", "Nomor material, stok ULP, dan reservasi", lembar("1aqo6osHcliSWT6y3iLkae7NPRy75mJeL", "1121924471"), "daftar"],
-  /* dua ini sedang rusak di sumbernya pada 27 Desember 2026, jadi disembunyikan */
-  [data, "unduh-peta", "Download Peta Aset", "Unduh peta aset berformat KML", skrip("AKfycbyPtpZT62TAUFyJwwZbDqeyi3eVU0qbllNQauePpbjO8hQsKgJj69F5iZ-7tshJfuBXkw"), "peta", false],
+  /* dua ini aplikasi yang berdiri sendiri di Apps Script, sengaja tidak ditampilkan di portal */
+  [data, "unduh-peta", "Download Peta Aset", "Unduh peta aset berformat KML", skrip("AKfycbxEVkQnDntCQ5cn-_sqA6y9U30dJVeonRGPpV0aNOi6XWPjC5yoUz8wOp0tU46Y7FAb") + "?unduh=1", "peta", false],
   [data, "app-gardu", "App Gardu Gusit", "Aplikasi data gardu", skrip("AKfycbxEVkQnDntCQ5cn-_sqA6y9U30dJVeonRGPpV0aNOi6XWPjC5yoUz8wOp0tU46Y7FAb"), "trafo", false],
   [pln, "distribusi", "Portal Distribusi", "Perlu jaringan PLN", "http://10.16.10.70/portal/", "tautan"],
   [pln, "vcc", "Virtual Command Center", "VCC PLN", "https://new-vcc.pln.co.id/", "grafik"],
