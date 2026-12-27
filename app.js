@@ -1,7 +1,7 @@
 /* Halaman portal: beranda, temuan, lapor, dan rincian temuan. */
 import { FOTO_URL, UMUM_AWAL } from "./config.js";
 import { bukaData, MODE_COBA, TERBUKA } from "./data.js";
-import { $, esc, HARI, urlAman, hariIni, tglPanjang, tglJam, tglPendek, lama, idBaru, pesan, tulis, artiGalat, IKON, ikon, kartuNyala, lengkapiPublik, perKategori, logoLink } from "./util.js";
+import { $, esc, HARI, urlAman, hariIni, tglPanjang, tglJam, tglPendek, lama, idBaru, pesan, tulis, artiGalat, IKON, ikon, kartuNyala, lengkapiPublik, perKategori, logoLink, gambarLogo, perbaruiLogo } from "./util.js";
 import { adegan, waktuLangit, jamDinding } from "./adegan.js";
 import { kecilkan, antrekan, batalAntre, fotoLokal, jumlahAntre, kirimAntrean, srcDrive, srcDriveCadangan } from "./foto.js";
 import { KELOMPOK, lengkapiPiket, isiSel, uraiRegu, shiftAktif, duaHari, alamatSiaga, ambilJadwal, siagaSekarang } from "./piket.js";
@@ -79,7 +79,7 @@ function kartuLink(id, judul, daftar) {
   const isi = !link.length ? `<p class="kosong">Belum ada link.${peran === "admin" ? ` <a href="admin.html#link">Tambah link</a>` : ""}</p>`
     : link.some(l => l.kat) ? `<ul class="kategori">${perKategori(link).map(([k, l], i) => `<li><button type="button" class="w${i % 5}" data-aksi="kategori" data-id="${id}" data-kat="${esc(k)}"><span class="bulat">${ikon(IKON_KAT[k] || l[0].ikon)}</span><span><b>${esc(k || "Lainnya")}</b><small>${l.length} link</small></span></button></li>`).join("")}</ul>`
     : `<ul class="ubin">${link.map((l, i) => {
-      const u = urlAman(l.url), g = logoLink(l), muka = `${g ? `<img src="${esc(g.src)}" alt="" width="84" height="84">` : `<span class="bulat">${ikon(l.ikon)}</span>`}<span><b>${esc(l.nama)}</b><small>${u ? esc(l.ket) : "Alamat belum diisi admin"}</small></span>`;
+      const u = urlAman(l.url), g = logoLink(l), muka = `${g ? gambarLogo(g, 84) : `<span class="bulat">${ikon(l.ikon)}</span>`}<span><b>${esc(l.nama)}</b><small>${u ? esc(l.ket) : "Alamat belum diisi admin"}</small></span>`;
       return `<li>${u ? `<a class="w${i % 5}" href="${esc(u)}" target="_blank" rel="noopener">${muka}</a>` : `<div class="lepas">${muka}</div>`}</li>`;
     }).join("")}</ul>`;
   return `<section aria-labelledby="jdl-${id}"><h2 id="jdl-${id}">${judul}</h2>${isi}</section>`;
@@ -484,7 +484,7 @@ function pindah() {
 addEventListener("hashchange", pindah);
 addEventListener("online", () => { gambarStatus(); kirimFoto(); muatSiaga(); });
 addEventListener("offline", gambarStatus);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { pantauBulan(); gambar(); kirimFoto(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { pantauBulan(); gambar(); kirimFoto(); perbaruiLogo(publik.tautan, gambar); } });
 setInterval(() => { if (!document.hidden) { pantauBulan(); gambar(); } }, 60000);
 setInterval(() => { if (!document.hidden) muatSiaga(); }, 1800000);
 setInterval(kirimFoto, 180000);
@@ -533,7 +533,7 @@ gambar();
 try {
   db = await bukaData();
   db.pantauPublik(d => {
-    publik = lengkapiPublik(d); simpanan("gusit-publik", publik); gambar();
+    publik = lengkapiPublik(d); simpanan("gusit-publik", publik); gambar(); perbaruiLogo(publik.tautan, gambar);
     if (alamatSiaga(publik) !== siaga?.url) muatSiaga();
   }, () => {});
   let peranLama;

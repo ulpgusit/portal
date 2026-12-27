@@ -43,10 +43,10 @@ export const PUBLIK_AWAL = {
   ]
 };
 
-/* Logo bawaan. Kiri: potongan alamat aplikasinya (huruf kecil). Kanan: berkas di assets/logo.
+/* Salinan logo, dipakai bila logo dari situsnya belum terbaca. Kiri: potongan alamat aplikasinya (huruf kecil). Kanan: berkas di assets/logo.
    Logo aplikasi lain bisa diisi di Admin > Link. */
 export const LOGO = [
-  ["ulpgusit.github.io/ugd", "ugd.svg"], ["ulpgusit.github.io/datagardu", "data-gardu.png"], ["ulpgusit.github.io/meggertrafo", "megger-trafo.png"],
+  ["ulpgusit.github.io/ugd", "ugd.png"], ["ulpgusit.github.io/datagardu", "data-gardu.png"], ["ulpgusit.github.io/meggertrafo", "megger-trafo.png"],
   ["ulpgusit.github.io/asset-tagging", "tagging-aset.svg"], ["ngasiik.netlify.app", "tagging-aset.svg"], ["ulpgusit.github.io/asetjtm", "peta-aset.svg"]
 ];
 

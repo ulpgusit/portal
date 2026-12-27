@@ -72,12 +72,58 @@ export function perKategori(daftar) {
   for (const l of daftar) { const k = l.kat || ""; m.set(k, [...(m.get(k) || []), l]); }
   return [...m].sort((a, b) => !a[0] - !b[0]);
 }
-/** Logo aplikasi: alamat yang diisi admin, atau logo bawaan yang dikenali dari alamat linknya. */
+/* Logo yang terakhir dibaca dari situs aplikasinya: { alamat link: { src, w } } */
+let logoSitus = {};
+try { logoSitus = JSON.parse(localStorage.getItem("gusit-logo")) || {}; } catch { /* dibaca ulang dari situsnya */ }
+/** Logo aplikasi. Urutannya: yang diisi admin, yang dipakai situsnya sekarang, lalu salinan di assets/logo. */
 export function logoLink(l) {
-  const sendiri = urlAman(l.logo), u = String(l.url || "").toLowerCase();
-  const bawaan = LOGO.find(([k]) => u.includes(k));
-  return sendiri ? { src: sendiri } : bawaan ? { src: "assets/logo/" + bawaan[1] } : null;
+  const u = String(l.url || "").toLowerCase(), bawaan = LOGO.find(([k]) => u.includes(k));
+  const salinan = bawaan ? "assets/logo/" + bawaan[1] : "", src = urlAman(l.logo) || logoSitus[l.url]?.src || salinan;
+  return src ? { src, salinan } : null;
 }
+export const gambarLogo = (g, ukuran) => `<img src="${esc(g.src)}" data-salinan="${esc(g.salinan)}" alt="" width="${ukuran}" height="${ukuran}">`;
+document.addEventListener("error", e => {
+  const im = e.target;
+  if (im.tagName !== "IMG" || im.dataset.salinan === undefined) return;
+  const s = im.dataset.salinan; delete im.dataset.salinan;
+  if (s && im.getAttribute("src") !== s) im.src = s; else im.style.visibility = "hidden";
+}, true);
+/* Browser hanya mengizinkan portal membaca situs yang satu alamat dengannya (ulpgusit.github.io). */
+const situsKita = u => { try { return new URL(u).origin === location.origin; } catch { return false; } };
+/** Membaca <head> situs aplikasi, lalu mengembalikan alamat ikonnya. */
+async function cariLogo(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const baca = r.body.getReader(), huruf = new TextDecoder();
+  let teks = "";
+  while (!/<\/head/i.test(teks) && teks.length < 200000) { const { done, value } = await baca.read(); if (done) break; teks += huruf.decode(value, { stream: true }); }
+  baca.cancel().catch(() => {});
+  const dok = new DOMParser().parseFromString(teks, "text/html");
+  /* ikon untuk layar HP didahulukan: ukurannya besar dan latarnya penuh */
+  for (const pilih of ['link[rel~="apple-touch-icon"]', 'link[rel~="icon"][type*="svg"]', 'link[rel~="icon"]']) {
+    const href = dok.querySelector(pilih)?.getAttribute("href"), src = href && urlAman(new URL(href, r.url).href);
+    if (!src) continue;
+    const im = new Image(); im.src = src;
+    try { await im.decode(); return src; } catch { /* berkasnya rusak atau tidak ada, coba ikon berikutnya */ }
+  }
+  return "";
+}
+let sedangCari = false;
+/** Memeriksa logo tiap situs, paling sering sejam sekali. Bila gagal, logo yang terakhir diketahui tetap dipakai. */
+export async function perbaruiLogo(daftar, berubah) {
+  if (sedangCari || !navigator.onLine) return;
+  const perlu = (daftar || []).filter(l => l.tampil !== false && !l.logo && situsKita(l.url) && !(Date.now() - logoSitus[l.url]?.w < 36e5));
+  if (!perlu.length) return;
+  sedangCari = true;
+  let beda = false;
+  await Promise.all(perlu.map(async l => {
+    try { const src = await cariLogo(l.url); beda ||= src !== (logoSitus[l.url]?.src || ""); logoSitus[l.url] = { src, w: Date.now() }; } catch { /* dicoba lagi nanti */ }
+  }));
+  sedangCari = false;
+  localStorage.setItem("gusit-logo", JSON.stringify(logoSitus));
+  if (beda) berubah();
+}
+
 export const kartuNyala = (publik, id) => publik.kartu?.[id] !== false;
 
 const I = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
