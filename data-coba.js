@@ -61,6 +61,14 @@ export async function buat() {
     pantauUmum: cb => pantau(() => S.umum, cb),
     async simpanPublik(d) { S.publik = d; simpan(); },
     async simpanUmum(d) { S.umum = d; simpan(); },
+    pantauPiket: cb => pantau(() => S.piket, cb),
+    async simpanPiket(d) { S.piket = d; simpan(); },
+    pantauJadwal: (bulan, cb) => pantau(() => S["jadwal-" + bulan], cb),
+    async simpanJadwal(bulan, ubah) {
+      const j = S["jadwal-" + bulan] ||= { isi: {} };
+      for (const [k, v] of Object.entries(ubah)) { if (v === null) delete j.isi[k]; else j.isi[k] = v; }
+      simpan();
+    },
 
     pantauTemuan: cb => pantau(() => daftar(S.temuan).filter(t => TERBUKA.includes(t.status)), d => cb(d, false)),
     async satuTemuan(id) { return S.temuan[id] ? { ...S.temuan[id], id } : null; },
@@ -77,7 +85,7 @@ export async function buat() {
     async simpanPengumuman(id, d) { S.pengumuman[id] = d; simpan(); },
     async hapusPengumuman(id) { delete S.pengumuman[id]; simpan(); },
 
-    async semuaData() { return JSON.parse(JSON.stringify({ pengaturan: { publik: S.publik, umum: S.umum }, pengumuman: S.pengumuman, temuan: S.temuan })); },
+    async semuaData() { const { pengumuman, temuan, ...pengaturan } = S; return JSON.parse(JSON.stringify({ pengaturan, pengumuman, temuan })); },
     async tulisBaru(n, id, d) { if (n === "pengaturan") S[id] = d; else S[n][id] = d; simpan(); }
   };
 }

@@ -1,16 +1,17 @@
 /* Halaman portal: beranda, temuan, lapor, dan rincian temuan. */
-import { FOTO_URL, PUBLIK_AWAL, UMUM_AWAL } from "./config.js";
+import { FOTO_URL, UMUM_AWAL } from "./config.js";
 import { bukaData, MODE_COBA, TERBUKA } from "./data.js";
-import { $, esc, HARI, urlAman, hariIni, tglPanjang, tglJam, tglPendek, lama, idBaru, pesan, tulis, artiGalat, IKON, ikon } from "./util.js";
+import { $, esc, HARI, urlAman, hariIni, tglPanjang, tglJam, tglPendek, lama, idBaru, pesan, tulis, artiGalat, IKON, ikon, kartuNyala, lengkapiPublik, perKategori } from "./util.js";
 import { kecilkan, antrekan, batalAntre, fotoLokal, jumlahAntre, kirimAntrean, srcDrive, srcDriveCadangan } from "./foto.js";
-import { ambilJadwal, piketSekarang } from "./piket.js";
+import { KELOMPOK, lengkapiPiket, isiSel, uraiRegu, shiftAktif, duaHari, alamatSiaga, ambilJadwal, siagaSekarang } from "./piket.js";
 
 const simpanan = (k, v) => {
   try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; }
 };
 let db, peran = null, berhenti = [];
-let publik = simpanan("gusit-publik") || PUBLIK_AWAL, umum = UMUM_AWAL;
-let temuan = null, arsip = null, batasArsip = 50, pengumuman = [], jadwal = null, galatPiket = "", dariCache = false, antre = 0;
+let publik = lengkapiPublik(simpanan("gusit-publik")), umum = UMUM_AWAL;
+let temuan = null, arsip = null, batasArsip = 50, pengumuman = [], dariCache = false, antre = 0;
+let siaga = null, piket = lengkapiPiket(null), piketSiap = false, bulan = {}, stopBulan = {};
 let saring = { grup: "terbuka", cari: "", penyulang: "" };
 let terbuka = null, formKerja = "";        /* temuan yang rinciannya sedang dibuka */
 let setelahMasuk = null;
@@ -21,7 +22,8 @@ const NAMA_PERAN = { petugas: "Petugas", manajer: "Manajer atau TL", admin: "Adm
 /* ---------- hitungan ---------- */
 const lewat = t => TERBUKA.includes(t.status) && t.batas < Date.now();
 const BOBOT = { Bahaya: 0, Segera: 1, Terjadwal: 2 };
-const urut = (a, b) => lewat(b) - lewat(a) || BOBOT[a.tingkat] - BOBOT[b.tingkat] || a.batas - b.batas;
+/* prioritas dulu, lalu laporan yang paling lama */
+const urut = (a, b) => BOBOT[a.tingkat] - BOBOT[b.tingkat] || a.dibuat - b.dibuat;
 function hitung() {
   const t = temuan || [];
   return { semua: t.length, bahaya: t.filter(x => x.tingkat === "Bahaya").length, lewat: t.filter(lewat).length, kendala: t.filter(x => x.status === "Terkendala").length };
@@ -35,13 +37,13 @@ function sisa(t) {
 const tempat = t => [t.lokasi, t.penyulang && "Penyulang " + t.penyulang].filter(Boolean).join(", ");
 const baris = t => `<a class="baris" href="#/temuan/${esc(t.id)}">
   <span class="tk ${esc(t.tingkat)}">${esc(t.tingkat)}</span>
-  <span class="isi"><b>${esc(t.jenis)}</b><small>${esc(t.uraian)}</small><small>${esc(tempat(t))}</small>
+  <span class="isi"><b>${esc(t.jenis)}</b><small>${esc(t.uraian)}</small><small>${esc(tempat(t))}</small>${TERBUKA.includes(t.status) ? `<small>Dilaporkan ${lama(Date.now() - t.dibuat)} lalu</small>` : ""}
   ${t.status === "Terkendala" && t.kendala ? `<small class="kend">Kendala: ${esc(t.kendala)}</small>` : ""}${t.menunggu ? "<small>Menunggu sinyal untuk dikirim</small>" : ""}</span>
   ${sisa(t)}</a>`;
 
 /* ---------- beranda ---------- */
 function judulBeranda() {
-  if (!peran) return "Satu pintu untuk aplikasi ULP Gunungsitoli";
+  if (!peran || !nyala("temuan")) return "Satu pintu untuk aplikasi ULP Gunungsitoli";
   if (!temuan) return "Memuat temuan lapangan";
   const h = hitung();
   if (!h.semua) return "Tidak ada temuan terbuka";
@@ -55,46 +57,77 @@ function beranda() {
   const link = (publik.tautan || []).filter(l => l.tampil !== false);
   return `<section class="buka"><div class="lebar buka-isi">
     <div><p class="tgl">${tglPanjang(Date.now())}</p><h1>${judulBeranda()}</h1>
-    ${peran && temuan ? `<p class="hitung">
+    ${peran && temuan && nyala("temuan") ? `<p class="hitung">
       <a href="#/temuan" data-grup="terbuka">${h.semua} terbuka</a>
       <a href="#/temuan" data-grup="lewat">${h.lewat} lewat target</a>
       <a href="#/temuan" data-grup="kendala">${h.kendala} terkendala</a></p>` : ""}</div>
     <div class="aksi">${peran ? `<button class="tbl utama" data-aksi="lapor">Lapor temuan</button>
       <button class="tbl" data-aksi="rekap">Bagikan rekap</button>` : `<button class="tbl utama" data-aksi="masuk">Masuk untuk melihat temuan</button>`}</div>
   </div></section>
-  <section class="lebar sld" aria-labelledby="jdlApp"><h2 id="jdlApp">Aplikasi</h2>
+  <div class="lebar papan">
+    ${bagianPiket()}${kartuLink("aplikasi", "Daftar Aplikasi", publik.tautan)}${kartuLink("administrasi", "Administrasi Teknik", publik.administrasi)}
+    <div class="dua">${nyala("temuan") ? `<section class="kartu" aria-labelledby="jdlPerlu"><div class="kepala"><h2 id="jdlPerlu">Temuan belum selesai</h2>${peran ? `<a class="tlink" href="#/temuan" data-grup="terbuka">Lihat semua${temuan ? ` (${temuan.length})` : ""}</a>` : ""}</div>
+      ${perluPerhatian()}</section>` : ""}${bagianPengumuman()}</div>
+  </div>`;
+}
+const nyala = id => kartuNyala(publik, id);
+function kartuLink(id, judul, daftar) {
+  if (!nyala(id)) return "";
+  const link = (daftar || []).filter(l => l.tampil !== false);
+  /* daftar berkategori biasanya panjang, jadi tampil sebagai baris ringkas */
+  if (link.some(l => l.kat)) return `<section class="kartu" aria-labelledby="jdl-${id}"><h2 id="jdl-${id}">${judul}</h2>${perKategori(link).map(([k, isi]) => `<h3 class="kat">${esc(k || "Lainnya")}</h3><ul class="ringkas">${isi.map(l => {
+    const u = urlAman(l.url), muka = `${ikon(l.ikon)}<span><b>${esc(l.nama)}</b><small>${u ? esc(l.ket) : "Alamat belum diisi admin"}</small></span>`;
+    return `<li>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${muka}</a>` : `<div>${muka}</div>`}</li>`;
+  }).join("")}</ul>`).join("")}</section>`;
+  return `<section class="kartu" aria-labelledby="jdl-${id}"><h2 id="jdl-${id}">${judul}</h2>
     ${link.length ? `<ul class="bus">${link.map((l, i) => {
       const u = urlAman(l.url), muka = `<i class="sakelar"></i><span class="muka">${ikon(l.ikon)}</span><span><b>${esc(l.nama)}</b><span class="ket">${u ? esc(l.ket) : "Alamat belum diisi admin"}</span></span>`;
       return `<li style="--n:${i}">${u ? `<a class="app" href="${esc(u)}" target="_blank" rel="noopener">${muka}</a>` : `<div class="app lepas">${muka}</div>`}</li>`;
-    }).join("")}</ul>` : `<p class="kosong">Belum ada link. Tambahkan dari halaman Admin.</p>`}
-  </section>
-  <div class="lebar dua">
-    <section aria-labelledby="jdlPerlu"><div class="kepala"><h2 id="jdlPerlu">Perlu perhatian</h2>${peran ? `<a class="tlink" href="#/temuan" data-grup="terbuka">Lihat semua temuan</a>` : ""}</div>
-      ${perluPerhatian()}</section>
-    <div class="samping">${bagianPiket()}${bagianPengumuman()}</div>
-  </div>`;
-}
-function perluPerhatian() {
+    }).join("")}</ul>` : `<p class="kosong">Belum ada link.${peran === "admin" ? ` <a href="admin.html#link">Tambah link</a>` : ""}</p>`}</section>`;
+}function perluPerhatian() {
   if (!peran) return `<div class="kosong">Temuan lapangan memuat foto, lokasi, dan nama petugas, jadi hanya terbuka dengan PIN.<br><button class="tbl" data-aksi="masuk">Masuk</button></div>`;
   if (!temuan) return `<p class="kosong">Memuat temuan.</p>`;
   if (!temuan.length) return `<p class="kosong">Semua temuan sudah ditutup. Temuan baru dari lapangan akan muncul di sini.</p>`;
-  return `<div class="daftar">${[...temuan].sort(urut).slice(0, 5).map(baris).join("")}</div>`;
+  return `<div class="daftar">${[...temuan].sort(urut).slice(0, 8).map(baris).join("")}</div>`;
 }
 const noWa = s => String(s || "").replace(/\D/g, "").replace(/^0/, "62");
 const orang = (atas, bawah, telp) => `<li><div><b>${esc(atas)}</b><small>${esc(bawah)}</small></div>${telp ? `<a class="wa" href="https://wa.me/${noWa(telp)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(atas)}">${IKON.wa}</a>` : ""}</li>`;
-function bagianPiket() {
-  if (!publik.piketUrl) return "";
-  const p = jadwal && piketSekarang(jadwal);
-  const isi = galatPiket ? `<p class="kosong">${esc(galatPiket)}</p>` : !jadwal ? `<p class="kosong">Memuat jadwal.</p>`
-    : !p ? `<p class="kosong">Tidak ada jadwal piket untuk saat ini. Periode terakhir ${esc(jadwal.start)} sampai ${esc(jadwal.end)}.</p>`
-    : `<p class="redup">Shift ${esc(p.shift)}, ${esc(p.jam)}</p><ul class="kontak">${p.koordinator.map(k => orang(k.nama, k.peran, k.telp)).join("")}</ul>
-       <details><summary>Petugas di ${p.regu.length} lokasi</summary><ul class="kontak">${p.regu.map(r => orang(r.nama, r.area, r.telp)).join("")}</ul></details>`;
-  return `<section aria-labelledby="jdlPiket"><h2 id="jdlPiket">Piket sekarang</h2>${isi}</section>`;
+/* Shift yang sedang berjalan di tiap kantor, posisi, atau pos. */
+function isiKelompok(k) {
+  const konf = piket.kelompok[k.id], aktif = shiftAktif(konf.shift);
+  if (!piketSiap || duaHari(Date.now()).some(t => !bulan[t.slice(0, 7)])) return `<p class="kosong">Memuat jadwal.</p>`;
+  if (!aktif.length) return `<p class="kosong">Tidak ada shift pada jam ini.</p>`;
+  const telp = new Map(piket.kontak.map(o => [o.nama.toLowerCase(), o.telp]));
+  let ada = false;
+  const isi = aktif.map(s => `<p class="redup">Shift ${esc(s.nama)}, sampai ${esc(s.selesai)} WIB</p><ul class="tempat">${konf.unit.map(u => {
+    const regu = uraiRegu(isiSel(k.id, u, konf.shift, s.id, s.tgl, bulan[s.tgl.slice(0, 7)])); ada ||= regu.length > 0;
+    return `<li><b>${esc(u.nama)}</b>${regu.length ? regu.map(r => `<div class="orang">${r.regu ? `<small>${esc(r.regu)}</small>` : ""}${r.orang.map(n => {
+      const no = noWa(telp.get(n.toLowerCase()));
+      return no ? `<a href="https://wa.me/${no}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(n)}">${esc(n)}${IKON.wa}</a>` : `<span>${esc(n)}</span>`;
+    }).join("")}</div>`).join("") : `<small>Belum diisi</small>`}</li>`;
+  }).join("")}</ul>`).join("");
+  return ada ? isi : `<p class="kosong">Jadwal untuk shift ini belum diisi.${peran === "admin" ? ` <a href="admin.html#piket">Isi jadwal</a>` : ""}</p>`;
 }
-function bagianPengumuman() {
-  if (!peran) return "";
+function isiSiaga(url) {
+  const web = `<a href="${esc(urlAman(url))}" target="_blank" rel="noopener">Buka jadwal lengkap</a>`;
+  if (siaga?.url !== url) return `<p class="kosong">Memuat jadwal.</p>`;
+  if (!siaga.data) return `<p class="kosong">Jadwal belum bisa dimuat. ${web}</p>`;
+  const p = siagaSekarang(siaga.data);
+  if (!p) return `<p class="kosong">Tidak ada piket siaga saat ini. ${web}</p>`;
+  return `<p class="redup">Shift ${esc(p.shift)}, sampai ${esc(p.selesai)} WIB</p><ul class="kontak">${p.koordinator.map(o => orang(o.nama, o.peran, o.telp)).join("")}</ul>
+    ${p.regu.length ? `<details data-rinci="siaga"><summary>Petugas di ${p.regu.length} lokasi</summary><ul class="kontak">${p.regu.map(r => orang(r.nama, r.area, r.telp)).join("")}</ul></details>` : ""}<p>${web}</p>`;
+}
+function bagianPiket() {
+  const url = alamatSiaga(publik), dalam = KELOMPOK.filter(k => nyala(k.id)), kartu = (id, nama, isi) => `<section class="kartu k-${id}" aria-labelledby="jdl-${id}"><h3 id="jdl-${id}">${esc(nama)}</h3>${isi}</section>`;
+  const isi = { siaga: nyala("siaga") && url ? kartu("siaga", "Piket Siaga", isiSiaga(url)) : "" };
+  if (peran) dalam.forEach(k => { isi[k.id] = kartu(k.id, k.nama, isiKelompok(k)); });
+  else if (dalam.length) isi.gangguan = kartu("kunci", dalam.map(k => k.nama).join(", "), `<p class="kosong">Nama petugas terbuka setelah masuk dengan PIN.<br><button class="tbl" data-aksi="masuk">Masuk</button></p>`);
+  const semua = ["yantek", "gangguan", "siaga", "satpam"].map(id => isi[id] || "").join("");
+  return semua && `<section aria-labelledby="jdlPiket"><h2 id="jdlPiket">Piket sekarang</h2><div class="jajar">${semua}</div></section>`;
+}function bagianPengumuman() {
+  if (!peran || !nyala("pengumuman")) return "";
   const p = pengumuman.filter(x => x.sampai >= hariIni()).sort((a, b) => a.sampai.localeCompare(b.sampai));
-  return `<section aria-labelledby="jdlUmum"><div class="kepala"><h2 id="jdlUmum">Pengumuman</h2>${manajer() ? `<a class="tlink" href="admin.html#pengumuman">Tulis</a>` : ""}</div>
+  return `<section class="kartu" aria-labelledby="jdlUmum"><div class="kepala"><h2 id="jdlUmum">Pengumuman</h2>${manajer() ? `<a class="tlink" href="admin.html#pengumuman">Tulis</a>` : ""}</div>
     ${p.length ? `<ul class="umum">${p.map(x => `<li><h3>${esc(x.judul)}</h3><p>${esc(x.isi)}</p><small>Berlaku sampai ${tglPendek(Date.parse(x.sampai + "T12:00:00+07:00"))}</small></li>`).join("")}</ul>` : `<p class="kosong">Tidak ada pengumuman yang berlaku.</p>`}</section>`;
 }
 
@@ -136,9 +169,9 @@ function gambar() {
   if (html !== gambarTerakhir) {
     if (fokusCari) $("#daftar").innerHTML = isiDaftar();
     else {
-      const rinci = $("#isi details")?.open;
+      const rinci = [...document.querySelectorAll("#isi details[open]")].map(d => d.dataset.rinci);
       $("#isi").innerHTML = html;
-      if (rinci && $("#isi details")) $("#isi details").open = true;
+      document.querySelectorAll("#isi details").forEach(d => { d.open = rinci.includes(d.dataset.rinci); });
       /* busbar hanya bergerak saat halaman pertama dibuka */
       if (gambarTerakhir) document.querySelectorAll(".bus li").forEach(li => li.classList.add("diam"));
     }
@@ -183,7 +216,7 @@ function dialogAkun() {
     <div class="dlg-aksi"><button class="tbl utama">Simpan nama</button><button class="tbl" type="button" data-aksi="keluar">Keluar</button></div></form>`;
   buka(d);
 }
-const daftarOrang = () => `<datalist id="orang">${Object.keys(jadwal?.contacts || {}).map(n => `<option value="${esc(n)}">`).join("")}</datalist>`;
+const daftarOrang = () => `<datalist id="orang">${[...new Set([...piket.kontak.map(o => o.nama), ...Object.keys(siaga?.data?.contacts || {})])].map(n => `<option value="${esc(n)}">`).join("")}</datalist>`;
 
 /* ---------- lapor ---------- */
 let fotoForm = [];
@@ -411,27 +444,42 @@ function pindah() {
   else if (!id && $("#dlgTemuan").open) $("#dlgTemuan").close();
 }
 addEventListener("hashchange", pindah);
-addEventListener("online", () => { gambarStatus(); kirimFoto(); muatPiket(); });
+addEventListener("online", () => { gambarStatus(); kirimFoto(); muatSiaga(); });
 addEventListener("offline", gambarStatus);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { gambar(); kirimFoto(); } });
-setInterval(() => { if (!document.hidden) gambar(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { pantauBulan(); gambar(); kirimFoto(); } });
+setInterval(() => { if (!document.hidden) { pantauBulan(); gambar(); } }, 60000);
+setInterval(() => { if (!document.hidden) muatSiaga(); }, 1800000);
 setInterval(kirimFoto, 180000);
 
 /* ---------- mulai ---------- */
-async function muatPiket() {
-  if (!publik.piketUrl) return;
-  try { jadwal = await ambilJadwal(publik.piketUrl); galatPiket = ""; simpanan("gusit-jadwal", jadwal); }
-  catch { jadwal = jadwal || simpanan("gusit-jadwal"); galatPiket = jadwal ? "" : "Jadwal piket belum bisa dimuat. Buka langsung lewat aplikasi Piket Siaga."; }
+async function muatSiaga() {
+  const url = alamatSiaga(publik);
+  if (!url || !nyala("siaga")) return;
+  let data;
+  try { data = await ambilJadwal(url); }
+  catch { data = [siaga, simpanan("gusit-siaga")].find(x => x?.data && x.url === url)?.data || null; }
+  if (alamatSiaga(publik) !== url) return; /* alamatnya sudah diganti */
+  siaga = { url, data };
+  if (data) simpanan("gusit-siaga", siaga);
   gambar();
 }
-let siapMasuk = false;
+/* Jadwal hari ini dan kemarin, karena shift malam bisa melewati pergantian bulan. */
+function pantauBulan() {
+  if (!peran || !db) return;
+  const perlu = new Set(duaHari(Date.now()).map(t => t.slice(0, 7)));
+  for (const b of Object.keys(stopBulan)) if (!perlu.has(b)) { stopBulan[b](); delete stopBulan[b]; delete bulan[b]; }
+  for (const b of perlu) stopBulan[b] ||= db.pantauJadwal(b, d => { bulan[b] = d?.isi || {}; gambar(); }, e => pesan(artiGalat(e), true));
+}let siapMasuk = false;
 function mulaiPantau() {
   berhenti.forEach(f => f()); berhenti = [];
-  temuan = null; arsip = null; pengumuman = [];
+  Object.values(stopBulan).forEach(f => f()); stopBulan = {}; bulan = {};
+  temuan = null; arsip = null; pengumuman = []; piket = lengkapiPiket(null); piketSiap = false;
   if (!peran) return;
+  pantauBulan();
   const galat = e => pesan(artiGalat(e), true);
   berhenti = [
     db.pantauUmum(d => { umum = { ...UMUM_AWAL, ...d }; gambar(); }, galat),
+    db.pantauPiket(d => { piket = lengkapiPiket(d); piketSiap = true; gambar(); }, galat),
     db.pantauPengumuman(hariIni(), d => { pengumuman = d; gambar(); }, galat),
     db.pantauTemuan((d, cache) => {
       temuan = d; dariCache = cache; gambar();
@@ -445,9 +493,8 @@ gambar();
 try {
   db = await bukaData();
   db.pantauPublik(d => {
-    const lamaUrl = publik.piketUrl;
-    publik = d || PUBLIK_AWAL; simpanan("gusit-publik", publik); gambar();
-    if (publik.piketUrl && (publik.piketUrl !== lamaUrl || !jadwal)) muatPiket();
+    publik = lengkapiPublik(d); simpanan("gusit-publik", publik); gambar();
+    if (alamatSiaga(publik) !== siaga?.url) muatSiaga();
   }, () => {});
   let peranLama;
   db.pantauMasuk(p => {

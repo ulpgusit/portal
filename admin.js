@@ -1,12 +1,12 @@
-/* Halaman admin: link aplikasi, pengumuman, pengaturan, dan cadangan. */
-import { PUBLIK_AWAL, UMUM_AWAL } from "./config.js";
+/* Halaman admin: kartu beranda, link, pengumuman, pengaturan, dan cadangan. Bagian piket ada di admin-piket.js. */
+import { UMUM_AWAL } from "./config.js";
 import { bukaData, MODE_COBA } from "./data.js";
-import { $, esc, urlAman, hariIni, tglPendek, idBaru, pesan, tulis, artiGalat, IKON, IKON_LINK, ikon } from "./util.js";
-import { ambilJadwal } from "./piket.js";
+import { $, esc, urlAman, hariIni, tglPendek, idBaru, pesan, tulis, artiGalat, IKON, IKON_LINK, ikon, KARTU, kartuNyala, lengkapiPublik, perKategori } from "./util.js";
+import { pasang, terimaPiket, berhentiPiket, tabPiket, aksiPiket, kirimPiket } from "./admin-piket.js";
 
-let db, peran = null, publik = PUBLIK_AWAL, umum = UMUM_AWAL, pengumuman = [], berhenti = [], siap = false, yakin = "";
-const TAB = [["link", "Link aplikasi"], ["pengumuman", "Pengumuman"], ["pengaturan", "Pengaturan"], ["cadangan", "Cadangan"]];
-const tabBoleh = () => peran === "admin" ? TAB : TAB.slice(1, 2);
+let db, peran = null, publik = lengkapiPublik(null), umum = UMUM_AWAL, pengumuman = [], berhenti = [], siap = false, yakin = "", belum = new Set();
+const TAB = [["kartu", "Kartu beranda"], ["piket", "Piket"], ["link", "Link"], ["pengumuman", "Pengumuman"], ["pengaturan", "Pengaturan"], ["cadangan", "Cadangan"]];
+const tabBoleh = () => peran === "admin" ? TAB : TAB.filter(t => t[0] === "pengumuman");
 let tab = location.hash.slice(1);
 
 function gambar() {
@@ -21,29 +21,37 @@ function gambar() {
       <p class="galat" role="alert"></p><button class="tbl utama">Masuk</button></form>`;
     return;
   }
+  if (belum.size) { m.innerHTML = `<h1>Admin portal</h1><p class="kosong">Memuat pengaturan dari database. Bila lama, periksa sinyal.</p>`; return; }
   if (!tabBoleh().some(t => t[0] === tab)) tab = tabBoleh()[0][0];
   m.innerHTML = `<h1>Admin portal</h1><div class="pilih" role="group" aria-label="Bagian admin">${tabBoleh().map(([k, n]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}">${n}</button>`).join("")}</div>
-    ${{ link: tabLink, pengumuman: tabPengumuman, pengaturan: tabPengaturan, cadangan: tabCadangan }[tab]()}`;
+    ${{ kartu: tabKartu, piket: tabPiket, link: tabLink, pengumuman: tabPengumuman, pengaturan: tabPengaturan, cadangan: tabCadangan }[tab]()}`;
 }
 
+/* ---------- kartu beranda ---------- */
+const tabKartu = () => `<h2>Kartu beranda</h2><p class="redup">Matikan kartu yang sedang tidak diperlukan. Isinya tidak hilang, dan perubahan langsung berlaku untuk semua orang.</p>
+  <ul class="atur polos" style="margin-top:14px">${KARTU.map(([id, n]) => { const on = kartuNyala(publik, id); return `<li><b id="kt-${id}">${n}</b><button type="button" class="saklar" role="switch" aria-checked="${on}" aria-labelledby="kt-${id}" data-aksi="kartu" data-id="${id}"><i></i><span>${on ? "ON" : "OFF"}</span></button></li>`; }).join("")}</ul>`;
+
 /* ---------- link ---------- */
+const DAFTAR = [["tautan", "Daftar Aplikasi"], ["administrasi", "Administrasi Teknik"]];
+const semuaLink = () => DAFTAR.flatMap(([k]) => publik[k] || []);
 const kotak = (aksi, id, isi, label, mati) => `<button class="tbl kotak" type="button" data-aksi="${aksi}" data-id="${esc(id)}" aria-label="${esc(label)}"${mati ? " disabled" : ""}>${isi}</button>`;
-function tabLink() {
-  const t = publik.tautan || [];
-  return `<div class="kepala"><h2>Link aplikasi</h2><button class="tbl utama" type="button" data-aksi="link-baru">${IKON.tambah} Tambah link</button></div>
-    <p class="redup">Urutan di sini sama dengan urutan di beranda. Perubahan langsung tampil untuk semua orang.</p>
-    ${t.length ? `<ul class="atur" style="margin-top:14px">${t.map((l, i) => `<li><span class="muka${l.tampil === false ? " mati" : ""}">${ikon(l.ikon)}</span>
+const tabLink = () => `<p class="redup">Urutan di sini sama dengan urutan di beranda. Daftar ini terlihat tanpa PIN, jadi batasi dokumen rahasia lewat pengaturan berbagi di Google Drive.</p>` + DAFTAR.map(([k, n]) => {
+  const t = publik[k] || [];
+  return `<section style="margin-top:26px"><div class="kepala"><h2>${n}</h2><button class="tbl utama" type="button" data-aksi="link-baru" data-id="${k}">${IKON.tambah} Tambah link</button></div>
+    ${t.length ? perKategori(t).map(([kat, isi]) => `${t.some(l => l.kat) ? `<h3 class="kat">${esc(kat || "Lainnya")}</h3>` : ""}<ul class="atur">${isi.map((l, i) => `<li><span class="muka${l.tampil === false ? " mati" : ""}">${ikon(l.ikon)}</span>
       <div class="${l.tampil === false ? "mati" : ""}"><b>${esc(l.nama)}</b><small>${esc(l.url) || "Alamat belum diisi"}</small>${l.tampil === false ? "<small>Disembunyikan dari beranda</small>" : ""}</div>
-      <div class="tombol">${kotak("link-naik", l.id, IKON.naik, `Naikkan ${l.nama}`, !i)}${kotak("link-turun", l.id, IKON.turun, `Turunkan ${l.nama}`, i === t.length - 1)}
-      <button class="tbl" type="button" data-aksi="link-ubah" data-id="${esc(l.id)}">Ubah</button><button class="tbl hapus" type="button" data-aksi="link-hapus" data-id="${esc(l.id)}">${yakin === l.id ? "Yakin hapus?" : "Hapus"}</button></div></li>`).join("")}</ul>` : `<p class="kosong">Belum ada link. Tekan Tambah link untuk mulai.</p>`}`;
-}
+      <div class="tombol">${kotak("link-naik", l.id, IKON.naik, `Naikkan ${l.nama}`, !i)}${kotak("link-turun", l.id, IKON.turun, `Turunkan ${l.nama}`, i === isi.length - 1)}
+      <button class="tbl" type="button" data-aksi="link-ubah" data-id="${esc(l.id)}">Ubah</button><button class="tbl hapus" type="button" data-aksi="link-hapus" data-id="${esc(l.id)}">${yakin === l.id ? "Yakin hapus?" : "Hapus"}</button></div></li>`).join("")}</ul>`).join("") : `<p class="kosong">Belum ada link. Tekan Tambah link untuk mulai.</p>`}</section>`;
+}).join("");
 const kepala = j => `<div class="dlg-atas"><h2 id="jdlDlg">${j}</h2><button type="button" data-aksi="tutup" aria-label="Tutup">${IKON.tutup}</button></div>`;
-function dialogLink(id) {
-  const l = (publik.tautan || []).find(x => x.id === id) || { nama: "", ket: "", url: "", ikon: "tautan", tampil: true };
+function dialogLink(id, di = DAFTAR.find(([k]) => (publik[k] || []).some(x => x.id === id))?.[0]) {
+  const l = semuaLink().find(x => x.id === id) || { nama: "", ket: "", url: "", ikon: "tautan", tampil: true };
   $("#dlg").innerHTML = kepala(id ? "Ubah link" : "Tambah link") + `<form class="dlg-isi isian" data-form="link" data-id="${esc(id || "")}">
-    <div><label class="k" for="aNama">Nama aplikasi</label><input id="aNama" name="nama" required maxlength="40" value="${esc(l.nama)}"></div>
+    <div><label class="k" for="aNama">Nama</label><input id="aNama" name="nama" required maxlength="40" value="${esc(l.nama)}"></div>
     <div><label class="k" for="aUrl">Alamat</label><input id="aUrl" name="url" inputmode="url" maxlength="500" value="${esc(l.url)}" placeholder="https://"><p class="bantu">Salin dari bilah alamat browser saat aplikasinya terbuka.</p></div>
     <div><label class="k" for="aKet">Keterangan singkat</label><input id="aKet" name="ket" maxlength="80" value="${esc(l.ket)}"></div>
+    <div><label class="k" for="aDi">Tampil di kartu</label><select id="aDi" name="di">${DAFTAR.map(([k, n]) => `<option value="${k}"${k === di ? " selected" : ""}>${n}</option>`).join("")}</select></div>
+    <div><label class="k" for="aKat">Kategori</label><input id="aKat" name="kat" maxlength="40" list="aKatPilih" value="${esc(l.kat)}"><datalist id="aKatPilih">${[...new Set(semuaLink().map(x => x.kat).filter(Boolean))].map(k => `<option value="${esc(k)}">`).join("")}</datalist><p class="bantu">Boleh kosong. Ketik nama baru untuk membuat kategori baru.</p></div>
     <fieldset><legend>Ikon</legend><div class="pilihikon">${IKON_LINK.map(k => `<label><input type="radio" name="ikon" value="${k}" aria-label="${k}"${k === l.ikon ? " checked" : ""}><span>${ikon(k)}</span></label>`).join("")}</div></fieldset>
     <label class="centang"><input type="checkbox" name="tampil"${l.tampil === false ? "" : " checked"}> Tampilkan di beranda</label>
     <p class="galat" role="alert"></p><div class="dlg-aksi" style="margin:0"><button class="tbl utama">Simpan link</button><button class="tbl" type="button" data-aksi="tutup">Batal</button></div></form>`;
@@ -54,13 +62,17 @@ async function simpanLink(form) {
   let u = f.url.trim();
   if (u && !/^[a-z][a-z0-9+.-]*:/i.test(u)) u = "https://" + u;
   if (u && !(u = urlAman(u))) throw new Error("Alamat tidak dikenali. Contoh yang benar: https://ngasiik.netlify.app/");
-  if (!f.nama.trim()) throw new Error("Isi nama aplikasi.");
-  const l = { id: form.dataset.id || idBaru(), nama: f.nama.trim(), ket: f.ket.trim(), url: u, ikon: f.ikon || "tautan", tampil: !!f.tampil };
-  const t = [...(publik.tautan || [])], i = t.findIndex(x => x.id === l.id);
-  if (i < 0) t.push(l); else t[i] = l;
-  if (await simpanTautan(t, "Link disimpan.")) $("#dlg").close();
+  if (!f.nama.trim()) throw new Error("Isi namanya.");
+  const l = { id: form.dataset.id || idBaru(), nama: f.nama.trim(), ket: f.ket.trim(), kat: f.kat.trim(), url: u, ikon: f.ikon || "tautan", tampil: !!f.tampil };
+  const baru = {};
+  for (const [k] of DAFTAR) {
+    const t = [...(publik[k] || [])], i = t.findIndex(x => x.id === l.id);
+    if (k === f.di) { if (i < 0) t.push(l); else t[i] = l; } else if (i >= 0) t.splice(i, 1);
+    baru[k] = t;
+  }
+  if (await simpanPublik(baru, "Link disimpan.")) $("#dlg").close();
 }
-const simpanTautan = (tautan, kabar) => tulis(db.simpanPublik({ ...publik, tautan }), kabar);
+const simpanPublik = (ubah, kabar) => tulis(db.simpanPublik({ ...publik, ...ubah }), kabar);
 
 /* ---------- pengumuman ---------- */
 function tabPengumuman() {
@@ -84,7 +96,6 @@ function dialogUmum(id) {
 function tabPengaturan() {
   const t = umum.target;
   return `<form class="isian" data-form="pengaturan"><h2>Pengaturan</h2>
-    <div><label class="k" for="pPiket">Alamat web Piket Siaga</label><input id="pPiket" name="piketUrl" value="${esc(publik.piketUrl)}" placeholder="https://"><p class="bantu">Dipakai untuk menampilkan petugas piket sekarang di beranda. Kosongkan bila tidak dipakai.</p></div>
     <fieldset><legend>Target penyelesaian (hari)</legend><div class="ruas">${["Bahaya", "Segera", "Terjadwal"].map(k => `<div style="flex:1 1 90px"><label class="k" for="t${k}" style="font-weight:500">${k}</label><input id="t${k}" name="t${k}" type="number" min="1" max="365" required value="${Number(t[k])}"></div>`).join("")}</div><p class="bantu">Hanya berlaku untuk laporan baru.</p></fieldset>
     <div><label class="k" for="pJenis">Jenis temuan, satu per baris</label><textarea id="pJenis" name="jenis" rows="8" required>${esc(umum.jenis.join("\n"))}</textarea></div>
     <div><label class="k" for="pPyl">Nama penyulang, satu per baris</label><textarea id="pPyl" name="penyulang" rows="6">${esc(umum.penyulang.join("\n"))}</textarea></div>
@@ -94,15 +105,8 @@ const barisUnik = s => [...new Set(s.split("\n").map(x => x.trim().slice(0, 60))
 async function simpanPengaturan(form) {
   const f = Object.fromEntries(new FormData(form)), jenis = barisUnik(f.jenis);
   if (!jenis.length) throw new Error("Isi paling sedikit satu jenis temuan.");
-  let piketUrl = "";
-  if (f.piketUrl.trim()) {
-    piketUrl = urlAman(f.piketUrl);
-    if (!piketUrl) throw new Error("Alamat Piket Siaga tidak dikenali.");
-    try { await ambilJadwal(piketUrl); }
-    catch (e) { throw new Error(e instanceof TypeError ? "Web Piket Siaga tidak bisa dibaca dari portal. Periksa alamatnya, atau lihat bagian Piket di PANDUAN.md." : e.message); }
-  }
   const u = { jenis, penyulang: barisUnik(f.penyulang), target: { Bahaya: +f.tBahaya, Segera: +f.tSegera, Terjadwal: +f.tTerjadwal } };
-  await tulis(Promise.all([db.simpanUmum(u), db.simpanPublik({ ...publik, piketUrl })]), "Pengaturan disimpan.");
+  await tulis(db.simpanUmum(u), "Pengaturan disimpan.");
 }
 
 /* ---------- cadangan ---------- */
@@ -136,27 +140,38 @@ document.addEventListener("click", async e => {
   if (t) { tab = t.dataset.tab; yakin = ""; history.replaceState(null, "", "#" + tab); gambar(); return; }
   const a = e.target.closest("[data-aksi]");
   if (!a) return;
-  const { aksi, id } = a.dataset, daftar = [...(publik.tautan || [])], i = daftar.findIndex(l => l.id === id);
+  const { aksi, id } = a.dataset, kunci = DAFTAR.find(([k]) => (publik[k] || []).some(l => l.id === id))?.[0];
+  const daftar = [...(publik[kunci] || [])], i = daftar.findIndex(l => l.id === id);
   try {
     switch (aksi) {
       case "tutup": $("#dlg").close(); break;
-      case "link-baru": dialogLink(); break;
+      case "kartu": {
+        const on = !kartuNyala(publik, id);
+        await simpanPublik({ kartu: { ...publik.kartu, [id]: on } }, `Kartu ${KARTU.find(k => k[0] === id)[1]} ${on ? "dinyalakan" : "dimatikan"}.`);
+        document.querySelector(`[data-aksi="kartu"][data-id="${id}"]`)?.focus(); break;
+      }
+      case "link-baru": dialogLink("", id); break;
       case "link-ubah": dialogLink(id); break;
       case "link-naik": case "link-turun": {
-        const j = i + (aksi === "link-naik" ? -1 : 1);
+        /* bertukar dengan tetangga di kategori yang sama */
+        const arah = aksi === "link-naik" ? -1 : 1;
+        let j = i + arah; while (daftar[j] && (daftar[j].kat || "") !== (daftar[i].kat || "")) j += arah;
+        if (!daftar[j]) break;
         [daftar[i], daftar[j]] = [daftar[j], daftar[i]];
-        await simpanTautan(daftar, "Urutan disimpan.");
+        await simpanPublik({ [kunci]: daftar }, "Urutan disimpan.");
         document.querySelector(`[data-aksi="${aksi}"][data-id="${CSS.escape(id)}"]`)?.focus(); break;
       }
       /* hapus perlu dua kali tekan */
-      case "link-hapus": case "umum-hapus":
-        if (yakin !== id) { yakin = id; gambar(); document.querySelector(`[data-aksi="${aksi}"][data-id="${CSS.escape(id)}"]`)?.focus(); setTimeout(() => { if (yakin === id) { yakin = ""; gambarAman(); } }, 4000); break; }
+      case "link-hapus": case "umum-hapus": case "pk-unit-hapus":
+        if (yakin !== id) { yakin = id; gambar(); document.querySelector(`[data-aksi="${aksi}"][data-id="${CSS.escape(id)}"]`)?.focus(); setTimeout(() => { if (yakin === id) { yakin = ""; const h = document.querySelector(`[data-aksi="${aksi}"][data-id="${CSS.escape(id)}"]`); if (h) h.textContent = "Hapus"; } }, 4000); break; }
         yakin = "";
-        if (aksi === "link-hapus") await simpanTautan(daftar.filter(l => l.id !== id), "Link dihapus.");
+        if (aksi === "pk-unit-hapus") await aksiPiket(aksi, id);
+        else if (aksi === "link-hapus") await simpanPublik({ [kunci]: daftar.filter(l => l.id !== id) }, "Link dihapus.");
         else await tulis(db.hapusPengumuman(id), "Pengumuman dihapus.");
         break;
       case "umum-baru": dialogUmum(); break;
       case "umum-ubah": dialogUmum(id); break;
+      default: if (aksi.startsWith("pk-")) await aksiPiket(aksi, id); break;
       case "unduh": a.disabled = true; try { await unduh(); } finally { a.disabled = false; } break;
     }
   } catch (x) { pesan(artiGalat(x), true); }
@@ -178,27 +193,31 @@ document.addEventListener("submit", async e => {
       }
       case "pengaturan": await simpanPengaturan(form); break;
       case "pulihkan": await pulihkan(form); break;
+      default: await kirimPiket(form);
     }
   } catch (x) { galat.textContent = artiGalat(x); }
   tombol.disabled = false;
 });
 
 /* Perubahan dari perangkat lain tidak boleh menghapus isian yang sedang diketik. */
-function gambarAman() { if (tab === "pengaturan" && $("[data-form=pengaturan]") || tab === "cadangan" && $("[data-form=pulihkan]")) return; gambar(); }
+function gambarAman() { if (["pengaturan", "cadangan", "piket"].includes(tab) && $("#pkKel, [data-form=pengaturan], [data-form=pulihkan]")) return; gambar(); }
 
 $("#pitaCoba").hidden = !MODE_COBA;
 try {
   db = await bukaData();
+  pasang({ db, publik: () => publik, gambar, yakin: () => yakin, galat: e => pesan(artiGalat(e), true) });
   db.pantauMasuk(p => {
-    peran = p; siap = true; berhenti.forEach(f => f()); berhenti = [];
+    peran = p; siap = true; berhenti.forEach(f => f()); berhenti = []; berhentiPiket(); belum.clear();
     const galat = e => pesan(artiGalat(e), true);
     if (p === "admin" || p === "manajer") {
-      let awal = 0;
-      const datang = () => { ++awal <= 3 ? gambar() : gambarAman(); };
+      /* Isian baru dibuka setelah data asli datang, supaya isian bawaan tidak tersimpan menimpanya. */
+      belum = new Set(p === "admin" ? ["publik", "umum", "piket", "pengumuman"] : ["pengumuman"]);
+      const datang = k => { const tadi = belum.size; belum.delete(k); tadi && !belum.size ? gambar() : !belum.size && gambarAman(); };
       berhenti = [
-        db.pantauPublik(d => { publik = d || PUBLIK_AWAL; datang(); }, galat),
-        db.pantauUmum(d => { umum = { ...UMUM_AWAL, ...d }; datang(); }, galat),
-        db.pantauPengumuman("", d => { pengumuman = d; datang(); }, galat)
+        db.pantauPublik(d => { publik = lengkapiPublik(d); datang("publik"); }, galat),
+        db.pantauUmum(d => { umum = { ...UMUM_AWAL, ...d }; datang("umum"); }, galat),
+        db.pantauPiket(d => { terimaPiket(d); datang("piket"); }, galat),
+        db.pantauPengumuman("", d => { pengumuman = d; datang("pengumuman"); }, galat)
       ];
     }
     gambar();

@@ -20,6 +20,17 @@ export async function buat() {
   /* null berarti hapus kolomnya */
   const siapkan = patch => Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === null ? F.deleteField() : v]));
 
+  /* Tanpa sinyal, dokumen yang belum pernah diunduh terlihat seperti tidak ada. Jangan dianggap kosong:
+     admin bisa menimpa data asli dengan isian bawaan. */
+  const pantauDok = (id, cb, galat) => {
+    let lama;
+    return F.onSnapshot(dok("pengaturan", id), { includeMetadataChanges: true }, s => {
+      if (!s.exists() && s.metadata.fromCache) return;
+      const d = s.exists() ? s.data() : null, j = JSON.stringify(d);
+      if (j !== lama) { lama = j; cb(d); }
+    }, galat);
+  };
+
   return {
     mode: "firebase",
 
@@ -45,8 +56,13 @@ export async function buat() {
     keluar: () => U.signOut(auth),
     token: () => auth.currentUser.getIdToken(),
 
-    pantauPublik: (cb, galat) => F.onSnapshot(dok("pengaturan", "publik"), s => cb(s.exists() ? s.data() : null), galat),
-    pantauUmum: (cb, galat) => F.onSnapshot(dok("pengaturan", "umum"), s => cb(s.exists() ? s.data() : null), galat),
+    pantauPublik: (cb, galat) => pantauDok("publik", cb, galat),
+    pantauUmum: (cb, galat) => pantauDok("umum", cb, galat),
+    /* piket: kantor, shift, regu, kontak. jadwal-YYYY-MM: perubahan per tanggal. */
+    pantauPiket: (cb, galat) => pantauDok("piket", cb, galat),
+    simpanPiket: d => F.setDoc(dok("pengaturan", "piket"), d),
+    pantauJadwal: (bulan, cb, galat) => pantauDok("jadwal-" + bulan, cb, galat),
+    simpanJadwal: (bulan, ubah) => F.setDoc(dok("pengaturan", "jadwal-" + bulan), { isi: siapkan(ubah) }, { merge: true }),
     simpanPublik: d => F.setDoc(dok("pengaturan", "publik"), d),
     simpanUmum: d => F.setDoc(dok("pengaturan", "umum"), d),
 

@@ -1,6 +1,6 @@
 /* Portal tetap terbuka tanpa sinyal. File portal diambil dari jaringan dulu, simpanan dipakai bila gagal atau lambat. */
-const NAMA = "gusit-portal-1";
-const INTI = ["./", "index.html", "admin.html", "style.css", "app.js", "admin.js", "config.js", "data.js", "data-coba.js", "data-firebase.js",
+const NAMA = "gusit-portal-4";
+const INTI = ["./", "index.html", "admin.html", "style.css", "app.js", "admin.js", "admin-piket.js", "config.js", "data.js", "data-coba.js", "data-firebase.js",
   "foto.js", "piket.js", "util.js", "manifest.webmanifest", "assets/logo.svg", "assets/ikon-192.png"];
 
 self.addEventListener("install", e => e.waitUntil(caches.open(NAMA).then(c => c.addAll(INTI)).then(() => self.skipWaiting())));

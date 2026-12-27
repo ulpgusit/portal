@@ -1,4 +1,5 @@
 /* Fungsi kecil yang dipakai portal dan admin. */
+import { PUBLIK_AWAL, ADMINISTRASI_AWAL } from "./config.js";
 export const $ = (s, el = document) => el.querySelector(s);
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const HARI = 864e5;
@@ -59,6 +60,20 @@ export function artiGalat(e) {
   return e?.message || "Terjadi kesalahan.";
 }
 
+/* Kartu beranda yang bisa dinyalakan atau dimatikan admin. Tanpa catatan berarti menyala. */
+export const KARTU = [
+  ["yantek", "Piket Yantek"], ["gangguan", "Operator Dinas Gangguan"], ["siaga", "Piket Siaga"], ["satpam", "Piket Satpam"],
+  ["aplikasi", "Daftar Aplikasi"], ["administrasi", "Administrasi Teknik"], ["temuan", "Temuan belum selesai"], ["pengumuman", "Pengumuman"]
+];
+export const lengkapiPublik = d => ({ administrasi: ADMINISTRASI_AWAL, ...(d || PUBLIK_AWAL) });
+/** Link dikelompokkan menurut kategori, urut dari yang pertama muncul. Yang tanpa kategori di akhir. */
+export function perKategori(daftar) {
+  const m = new Map();
+  for (const l of daftar) { const k = l.kat || ""; m.set(k, [...(m.get(k) || []), l]); }
+  return [...m].sort((a, b) => !a[0] - !b[0]);
+}
+export const kartuNyala = (publik, id) => publik.kartu?.[id] !== false;
+
 const I = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 export const IKON = {
   perisai: I('<path d="M12 3 5 6v5.500c0 4.300 2.900 7.700 7 9.500 4.100-1.800 7-5.200 7-9.500V6z"/><path d="m9 12 2.200 2.200L15.200 10"/>'),
@@ -78,6 +93,8 @@ export const IKON = {
   kamera: I('<path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.300"/>'),
   naik: I('<path d="m6 14 6-6 6 6"/>'),
   turun: I('<path d="m6 10 6 6 6-6"/>'),
+  kiri: I('<path d="m14 6-6 6 6 6"/>'),
+  kanan: I('<path d="m10 6 6 6-6 6"/>'),
   wa: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.200a9.700 9.700 0 0 0-8.400 14.600L2.300 21.700l5-1.300A9.700 9.700 0 1 0 12 2.200zm0 17.600c-1.500 0-2.900-.4-4.100-1.100l-.3-.2-3 .8.800-2.900-.2-.3A7.900 7.900 0 1 1 12 19.800zm4.400-5.900c-.2-.1-1.400-.7-1.600-.8-.2-.1-.4-.1-.5.100l-.8.900c-.1.200-.3.200-.5.100a6.500 6.500 0 0 1-3.200-2.800c-.1-.2 0-.4.100-.5l.6-.7c.1-.2.100-.300 0-.5l-.7-1.700c-.2-.5-.4-.4-.5-.4h-.5a1 1 0 0 0-.7.300 2.900 2.900 0 0 0-.9 2.200c0 1.300.9 2.500 1.100 2.700.1.200 1.800 2.900 4.500 3.900 2.200.9 2.700.7 3.200.6.700-.1 1.400-.6 1.600-1.200.2-.6.2-1 .1-1.100z"/></svg>'
 };
 export const IKON_LINK = ["perisai", "trafo", "daftar", "tiang", "peta", "dokumen", "grafik", "petir", "alat", "orang", "surat", "tautan"];
