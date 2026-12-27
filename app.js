@@ -62,9 +62,10 @@ function beranda() {
       ${peran && temuan && nyala("temuan") ? `<div class="angka">${angka(h.bahaya, "Bahaya", "terbuka", "bahaya")}${angka(h.lewat, "Lewat target", "lewat", "lewat")}${angka(h.semua, "Terbuka", "terbuka", "semua")}</div>` : ""}</div>
   </div>${adegan}</section>
   <div class="lebar papan">
-    ${bagianPiket()}${kartuLink("aplikasi", "Aplikasi kita", publik.tautan)}${kartuLink("administrasi", "Administrasi Teknik", publik.administrasi)}
+    ${kartuLink("aplikasi", "Aplikasi kita", publik.tautan)}${kartuLink("administrasi", "Administrasi Teknik", publik.administrasi)}
     <div class="dua">${nyala("temuan") ? `<section class="kartu" aria-labelledby="jdlPerlu"><div class="kepala"><h2 id="jdlPerlu">Temuan belum selesai</h2>${peran ? `<a class="tlink" href="#/temuan" data-grup="terbuka">Lihat semua${temuan ? ` (${temuan.length})` : ""}</a>` : ""}</div>
       ${perluPerhatian()}</section>` : ""}${bagianPengumuman()}</div>
+    ${bagianPiket()}
   </div>`;
 }
 const nyala = id => kartuNyala(publik, id);
@@ -122,8 +123,8 @@ function isiSiaga(url) {
   if (!siaga.data) return `<p class="kosong">Jadwal belum bisa dimuat. ${web}</p>`;
   const p = siagaSekarang(siaga.data);
   if (!p) return `<p class="kosong">Tidak ada piket siaga saat ini. ${web}</p>`;
-  return `<p class="redup">Shift ${esc(p.shift)}, sampai ${esc(p.selesai)} WIB</p><ul class="kontak">${p.koordinator.map(o => orang(o.nama, o.peran, o.telp)).join("")}</ul>
-    ${p.regu.length ? `<details data-rinci="siaga"><summary>Petugas di ${p.regu.length} lokasi</summary><ul class="kontak">${p.regu.map(r => orang(r.nama, r.area, r.telp)).join("")}</ul></details>` : ""}<p>${web}</p>`;
+  return `<p class="redup">Shift ${esc(p.shift)}, sampai ${esc(p.selesai)} WIB</p>${p.regu.length ? `<ul class="kontak">${p.regu.map(r => orang(r.nama, r.area, r.telp)).join("")}</ul>` : ""}
+    ${p.koordinator.length ? `<h3>Koordinator</h3><ul class="kontak">${p.koordinator.map(o => orang(o.nama, o.peran, o.telp)).join("")}</ul>` : ""}<p class="web">${web}</p>`;
 }
 /* Keterangan pendek di tombol kelompok: shift dan jumlah petugas yang sedang bertugas. */
 function statusKelompok(k) {
@@ -147,11 +148,12 @@ function bagianPiket() {
   const dipilih = daftar.includes(pilihPiket) ? pilihPiket : daftar.find(id => status[id].lampu === "nyala") || (!peran && daftar.includes("siaga") ? "siaga" : daftar[0]);
   const kel = KELOMPOK.find(k => k.id === dipilih);
   const isi = dipilih === "siaga" ? isiSiaga(url) : peran ? isiKelompok(kel) : `<div class="kosong"><p>Nama petugas ${esc(kel.nama)} terbuka setelah masuk dengan PIN.</p><button class="tbl" data-aksi="masuk">Masuk</button></div>`;
-  return `<section class="piket" aria-label="Piket sekarang"><div class="piket-pilih">${daftar.map((id, i) => {
+  return `<section aria-labelledby="jdlPiket"><h2 id="jdlPiket">Piket sekarang</h2><div class="piket"><div class="piket-pilih">${daftar.map((id, i) => {
     const s = status[id];
     return `<button type="button" class="w${i}" data-aksi="piket" data-id="${id}" aria-pressed="${id === dipilih}"><span class="bulat">${ikon(TOMBOL_PIKET[id][1])}</span><span><b>${TOMBOL_PIKET[id][0]}</b><small><i class="lampu ${s.lampu}"></i>${esc(s.teks)}</small></span></button>`;
-  }).join("")}</div><div class="piket-isi">${isi}</div></section>`;
-}function bagianPengumuman() {
+  }).join("")}</div><div class="piket-isi">${isi}</div></div></section>`;
+}
+function bagianPengumuman() {
   if (!peran || !nyala("pengumuman")) return "";
   const p = pengumuman.filter(x => x.sampai >= hariIni()).sort((a, b) => a.sampai.localeCompare(b.sampai));
   return `<section class="kartu" aria-labelledby="jdlUmum"><div class="kepala"><h2 id="jdlUmum">Pengumuman</h2>${manajer() ? `<a class="tlink" href="admin.html#pengumuman">Tulis</a>` : ""}</div>
