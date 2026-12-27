@@ -1,0 +1,83 @@
+rules_version = '2';
+// Tempel seluruh isi file ini di Firebase Console > Firestore Database > Rules, lalu Publish.
+// Inilah penjaga data yang sebenarnya. Tombol yang disembunyikan di halaman hanya untuk kerapian.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function akun()    { return request.auth != null ? request.auth.token.email : ''; }
+    function admin()   { return akun() == 'admin@gusit.portal'; }
+    function manajer() { return admin() || akun() == 'manajer@gusit.portal'; }
+    function petugas() { return manajer() || akun() == 'petugas@gusit.portal'; }
+    function pembaca() { return petugas() || akun() == 'cadangan@gusit.portal'; }
+
+    // Daftar link aplikasi: boleh dibaca tanpa PIN, hanya admin yang mengubah.
+    match /pengaturan/publik {
+      allow read: if true;
+      allow create, update: if admin();
+    }
+    match /pengaturan/{lain} {
+      allow read: if pembaca();
+      allow create, update: if admin();
+    }
+
+    match /pengumuman/{id} {
+      allow read: if pembaca();
+      allow create, update: if manajer()
+        && request.resource.data.judul is string && request.resource.data.judul.size() <= 120
+        && request.resource.data.isi is string && request.resource.data.isi.size() <= 1000
+        && request.resource.data.sampai is string;
+      allow delete: if manajer();
+    }
+
+    match /temuan/{id} {
+      function sah(d) {
+        return d.keys().hasAll(['jenis', 'uraian', 'tingkat', 'lokasi', 'penyulang', 'gps', 'pelapor', 'dibuat', 'batas',
+              'status', 'pj', 'kendala', 'hasil', 'penyelesai', 'fotoSebelum', 'fotoSesudah',
+              'jumlahFotoSebelum', 'jumlahFotoSesudah', 'riwayat'])
+          && d.keys().hasOnly(['jenis', 'uraian', 'tingkat', 'lokasi', 'penyulang', 'gps', 'pelapor', 'dibuat', 'batas',
+              'status', 'pj', 'kendala', 'hasil', 'penyelesai', 'fotoSebelum', 'fotoSesudah',
+              'jumlahFotoSebelum', 'jumlahFotoSesudah', 'riwayat', 'ditutup'])
+          && d.jenis is string && d.jenis.size() <= 80
+          && d.uraian is string && d.uraian.size() > 0 && d.uraian.size() <= 1000
+          && d.lokasi is string && d.lokasi.size() <= 200
+          && d.pelapor is string && d.pelapor.size() > 0 && d.pelapor.size() <= 80
+          && d.tingkat in ['Bahaya', 'Segera', 'Terjadwal']
+          && d.dibuat is number && d.batas is number
+          && d.fotoSebelum is list && d.fotoSebelum.size() <= 20
+          && d.fotoSesudah is list && d.fotoSesudah.size() <= 20
+          && d.riwayat is list && d.riwayat.size() <= 200
+          && statusSah(d);
+      }
+      // Selesai wajib punya nama penyelesai, hasil, dan foto sesudah.
+      function statusSah(d) {
+        return (d.status in ['Baru', 'Dikerjakan', 'Terkendala'] && !('ditutup' in d))
+          || (d.status == 'Selesai' && d.ditutup is number && d.penyelesai.size() > 0
+              && d.hasil.size() > 0 && d.jumlahFotoSesudah > 0)
+          || (d.status == 'Dibatalkan' && d.ditutup is number);
+      }
+      function berubah() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      // Riwayat hanya boleh bertambah, dan foto yang sudah ada tidak boleh hilang.
+      function jejakUtuh() {
+        let lama = resource.data; let baru = request.resource.data;
+        return baru.fotoSebelum.hasAll(lama.fotoSebelum) && baru.fotoSesudah.hasAll(lama.fotoSesudah)
+          && (berubah().hasOnly(['fotoSebelum', 'fotoSesudah'])
+              || (baru.riwayat.size() > lama.riwayat.size()
+                  && baru.riwayat[0:lama.riwayat.size()] == lama.riwayat));
+      }
+      function bolehUbah() {
+        return (manajer() && !berubah().hasAny(['pelapor', 'dibuat', 'gps']))
+          || (berubah().hasOnly(['status', 'pj', 'kendala', 'hasil', 'penyelesai', 'ditutup', 'riwayat',
+                'fotoSebelum', 'fotoSesudah', 'jumlahFotoSebelum', 'jumlahFotoSesudah'])
+              && (!berubah().hasAny(['status'])
+                  || (resource.data.status != 'Dibatalkan' && request.resource.data.status != 'Dibatalkan')));
+      }
+
+      allow read: if pembaca();
+      // Admin boleh membuat temuan dengan status apa pun, untuk memulihkan cadangan.
+      allow create: if sah(request.resource.data)
+        && (admin() || (petugas() && request.resource.data.status == 'Baru' && request.resource.data.riwayat.size() == 1));
+      allow update: if petugas() && sah(request.resource.data) && bolehUbah() && jejakUtuh();
+      allow delete: if false;
+    }
+  }
+}

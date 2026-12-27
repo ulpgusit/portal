@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#12284c" />
+  <meta name="robots" content="noindex" />
+  <meta name="description" content="Pintu masuk aplikasi dan pantauan temuan lapangan ULP Gunungsitoli." />
+  <title>ULP Gusit Portal</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="assets/ikon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="lompat" href="#isi">Langsung ke isi</a>
+  <p class="pita" id="pitaCoba" hidden>Mode coba. Data hanya ada di perangkat ini dan belum dibagikan ke siapa pun.</p>
+
+  <header class="bilah">
+    <div class="lebar bilah-isi">
+      <a class="merek" href="#/"><img src="assets/logo.svg" alt="" width="36" height="36" /><b>ULP Gusit Portal</b></a>
+      <nav class="menu" aria-label="Menu utama">
+        <a href="#/" data-menu="beranda">Beranda</a>
+        <a href="#/temuan" data-menu="temuan">Temuan</a>
+      </nav>
+      <button class="akun" id="tombolAkun" type="button" data-aksi="akun">Masuk</button>
+    </div>
+  </header>
+
+  <main id="isi" tabindex="-1"></main>
+
+  <footer class="kaki"><div class="lebar">
+    <span id="status" role="status">Memuat data</span>
+    <a href="admin.html">Admin</a>
+  </div></footer>
+
+  <button class="lapor-apung" type="button" data-aksi="lapor">Lapor temuan</button>
+
+  <dialog id="dlgMasuk" class="dlg kecil" aria-labelledby="jdlMasuk"></dialog>
+  <dialog id="dlgLapor" class="dlg" aria-labelledby="jdlLapor"></dialog>
+  <dialog id="dlgTemuan" class="dlg" aria-labelledby="jdlTemuan"></dialog>
+  <div id="pesan" class="pesan" popover="manual" role="status"></div>
+  <noscript>Portal ini memerlukan JavaScript.</noscript>
+</body>
+</html>
