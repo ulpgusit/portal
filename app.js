@@ -111,13 +111,17 @@ function isiKelompok(k) {
   if (!semua.some(g => g.regu.length)) return `<p class="kosong">Jadwal untuk shift ini belum diisi.${peran === "admin" ? ` <a href="admin.html#piket">Isi jadwal</a>` : ""}</p>`;
   const telp = new Map(piket.kontak.map(o => [o.nama.toLowerCase(), o.telp])), grup = new Map();
   /* yang siaga 24 jam (pengawas dan koordinator) di bawah petugas shift */
-  for (const g of semua.sort((a, b) => sehariPenuh(a.s) - sehariPenuh(b.s))) {
-    const judul = sehariPenuh(g.s) ? g.s.nama : `Shift ${g.s.nama}, sampai ${g.s.selesai} WIB`;
+  const jam = g => sehariPenuh(g.s) ? g.s.nama : `Shift ${g.s.nama}, sampai ${g.s.selesai} WIB`;
+  /* semua petugas shift satu deretan: jam kelompok jadi judul, tempat yang jamnya berbeda menulis jamnya sendiri */
+  const urutan = g => sehariPenuh(g.s) ? 2 : g.u.shift?.length ? 1 : 0;
+  let utama = "";
+  for (const g of semua.sort((a, b) => urutan(a) - urutan(b))) {
+    const judul = sehariPenuh(g.s) ? jam(g) : utama ||= jam(g);
     grup.set(judul, [...(grup.get(judul) || []), g]);
   }
   return [...grup].map(([judul, isi]) => {
     const kosong = isi.filter(g => !g.regu.length).map(g => g.u.nama);
-    return `<p class="redup">${esc(judul)}</p><ul class="tempat">${isi.filter(g => g.regu.length).map(g => `<li><b>${esc(g.u.nama)}</b>${g.regu.map(r => `<div class="orang">${r.regu ? `<small>${esc(r.regu)}</small>` : ""}${r.orang.map(n => {
+    return `<p class="redup">${esc(judul)}</p><ul class="tempat">${isi.filter(g => g.regu.length).map(g => `<li><b>${esc(g.u.nama)}</b>${jam(g) === judul ? "" : `<small class="beda">${esc(jam(g))}</small>`}${g.regu.map(r => `<div class="orang">${r.regu ? `<small>${esc(r.regu)}</small>` : ""}${r.orang.map(n => {
       const no = noWa(telp.get(n.toLowerCase()));
       return no ? `<a href="https://wa.me/${no}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(n)}">${wajah(n)}${esc(n)}${IKON.wa}</a>` : `<span>${wajah(n)}${esc(n)}</span>`;
     }).join("")}</div>`).join("")}</li>`).join("")}</ul>${kosong.length ? `<p class="belum">Belum diisi: ${esc(kosong.join(", "))}</p>` : ""}`;
