@@ -1,5 +1,5 @@
 /* Portal tetap terbuka tanpa sinyal. File portal diambil dari jaringan dulu, simpanan dipakai bila gagal atau lambat. */
-const NAMA = "gusit-portal-7";
+const NAMA = "gusit-portal-8";
 const INTI = ["./", "index.html", "admin.html", "style.css", "app.js", "adegan.js", "admin.js", "admin-piket.js", "config.js", "data.js", "data-coba.js", "data-firebase.js",
   "foto.js", "piket.js", "util.js", "manifest.webmanifest", "assets/logo.svg", "assets/ikon-192.png",
   "assets/logo/ugd.png", "assets/logo/data-gardu.png", "assets/logo/megger-trafo.png", "assets/logo/tagging-aset.svg", "assets/logo/peta-aset.svg"];

@@ -23,7 +23,11 @@ export const lengkapiPiket = d => ({ kontak: d?.kontak || [], kelompok: Object.f
 
 /* ---------- pola dan isi jadwal ---------- */
 const hariKe = tgl => Date.parse(tgl + "T00:00:00Z") / 864e5;
-const putaran = (unit, shift) => [...shift.flatMap(s => Array(unit.pola.hari).fill(s.id)), ...Array(unit.pola.libur).fill("")];
+/** Jam shift satu tempat: jam khususnya bila ada, selain itu jam kelompoknya. */
+export const shiftUnit = (konf, unit) => unit.shift?.length ? unit.shift : konf.shift;
+export const sehariPenuh = s => s.mulai === s.selesai;
+/* arah "mundur": malam, sore, pagi, lalu libur */
+const putaran = (unit, shift) => [...(unit.pola.arah === "mundur" ? [...shift].reverse() : shift).flatMap(s => Array(unit.pola.hari).fill(s.id)), ...Array(unit.pola.libur).fill("")];
 
 /** Regu yang bertugas menurut pola. Regu 1 mulai di shift pertama pada tanggal mulai, regu berikutnya berjarak sama di dalam putaran. */
 export function dariPola(unit, shift, shiftId, tgl) {
@@ -39,7 +43,7 @@ export function periksaPola(unit, shift) {
     const n = putaran(unit, shift).length;
     for (let h = 0; h < n; h++) for (const s of shift) {
       const tgl = new Date((hariKe(unit.pola.mulai) + h) * 864e5).toISOString().slice(0, 10), isi = dariPola(unit, shift, s.id, tgl);
-      if (!isi) kosong++; else if (isi.includes("; ")) dobel++;
+      if (!isi) kosong++; else if (shift.length > 1 && isi.includes("; ")) dobel++;
     }
   }
   return { kosong, dobel };

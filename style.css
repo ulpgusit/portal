@@ -123,7 +123,7 @@ body[data-langit=malam]{--l1:#0b1a36;--l2:#143260;--l3:#2f5f8d;--laut:#174570;--
 /* piket dan pengumuman */
 .tempat{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px;margin-top:12px}
 .tempat li{padding:14px 16px;border-radius:16px;background:#f1f5fa}.tempat li>b{font-weight:600;font-size:18px}.tempat small{display:block;color:var(--redup);font-size:15px}
-.belum{margin-top:14px;font-size:15.500px;color:var(--redup)}.orang{display:grid;gap:8px;margin-top:8px}
+.piket-isi>*+.redup{margin-top:22px}.belum{margin-top:14px;font-size:15.500px;color:var(--redup)}.orang{display:grid;gap:8px;margin-top:8px}
 .orang a,.orang span:not(.wajah){display:flex;align-items:center;gap:10px;min-height:44px;font-weight:500;text-decoration:none}
 .orang a svg{margin-left:auto;color:#0c6b39}.orang a:hover{text-decoration:underline;text-underline-offset:3px}
 .kontak{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:6px 28px;margin-top:8px}

@@ -4,7 +4,7 @@ import { bukaData, MODE_COBA, TERBUKA } from "./data.js";
 import { $, esc, HARI, urlAman, hariIni, tglPanjang, tglJam, tglPendek, lama, idBaru, pesan, tulis, artiGalat, IKON, ikon, kartuNyala, lengkapiPublik, perKategori, logoLink, gambarLogo, perbaruiLogo } from "./util.js";
 import { adegan, waktuLangit, jamDinding } from "./adegan.js";
 import { kecilkan, antrekan, batalAntre, fotoLokal, jumlahAntre, kirimAntrean, srcDrive, srcDriveCadangan } from "./foto.js";
-import { KELOMPOK, lengkapiPiket, isiSel, uraiRegu, shiftAktif, duaHari, alamatSiaga, ambilJadwal, siagaSekarang } from "./piket.js";
+import { KELOMPOK, lengkapiPiket, isiSel, uraiRegu, shiftAktif, duaHari, alamatSiaga, ambilJadwal, siagaSekarang, shiftUnit, sehariPenuh } from "./piket.js";
 
 const simpanan = (k, v) => {
   try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; }
@@ -101,21 +101,27 @@ const noWa = s => String(s || "").replace(/\D/g, "").replace(/^0/, "62");
 /* inisial nama dengan warna yang selalu sama untuk orang yang sama */
 const wajah = n => `<span class="wajah w${[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % 5}" aria-hidden="true">${esc(n.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join(""))}</span>`;
 const orang = (atas, bawah, telp) => `<li>${wajah(atas)}<div><b>${esc(atas)}</b><small>${esc(bawah)}</small></div>${telp ? `<a class="wa" href="https://wa.me/${noWa(telp)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(atas)}">${IKON.wa}</a>` : ""}</li>`;/* Shift yang sedang berjalan di tiap kantor, posisi, atau pos. */
+const jadwalSiap = () => piketSiap && duaHari(Date.now()).every(t => bulan[t.slice(0, 7)]);
+/** Semua giliran yang sedang berjalan di satu kelompok. Tiap tempat boleh punya jam sendiri. */
+const giliranKini = k => { const konf = piket.kelompok[k.id]; return konf.unit.flatMap(u => { const shift = shiftUnit(konf, u); return shiftAktif(shift).map(s => ({ u, s, regu: uraiRegu(isiSel(k.id, u, shift, s.id, s.tgl, bulan[s.tgl.slice(0, 7)])) })); }); };
 function isiKelompok(k) {
-  const konf = piket.kelompok[k.id], aktif = shiftAktif(konf.shift);
-  if (!piketSiap || duaHari(Date.now()).some(t => !bulan[t.slice(0, 7)])) return `<p class="kosong">Memuat jadwal.</p>`;
-  if (!aktif.length) return `<p class="kosong">Tidak ada shift pada jam ini.</p>`;
-  const telp = new Map(piket.kontak.map(o => [o.nama.toLowerCase(), o.telp]));
-  let ada = false;
-  const isi = aktif.map(s => { const kosong = []; return `<p class="redup">Shift ${esc(s.nama)}, sampai ${esc(s.selesai)} WIB</p><ul class="tempat">${konf.unit.map(u => {
-    const regu = uraiRegu(isiSel(k.id, u, konf.shift, s.id, s.tgl, bulan[s.tgl.slice(0, 7)])); ada ||= regu.length > 0;
-    if (!regu.length) { kosong.push(u.nama); return ""; }
-    return `<li><b>${esc(u.nama)}</b>${regu.map(r => `<div class="orang">${r.regu ? `<small>${esc(r.regu)}</small>` : ""}${r.orang.map(n => {
+  if (!jadwalSiap()) return `<p class="kosong">Memuat jadwal.</p>`;
+  const semua = giliranKini(k);
+  if (!semua.length) return `<p class="kosong">Tidak ada shift pada jam ini.</p>`;
+  if (!semua.some(g => g.regu.length)) return `<p class="kosong">Jadwal untuk shift ini belum diisi.${peran === "admin" ? ` <a href="admin.html#piket">Isi jadwal</a>` : ""}</p>`;
+  const telp = new Map(piket.kontak.map(o => [o.nama.toLowerCase(), o.telp])), grup = new Map();
+  /* yang siaga 24 jam (pengawas dan koordinator) di bawah petugas shift */
+  for (const g of semua.sort((a, b) => sehariPenuh(a.s) - sehariPenuh(b.s))) {
+    const judul = sehariPenuh(g.s) ? g.s.nama : `Shift ${g.s.nama}, sampai ${g.s.selesai} WIB`;
+    grup.set(judul, [...(grup.get(judul) || []), g]);
+  }
+  return [...grup].map(([judul, isi]) => {
+    const kosong = isi.filter(g => !g.regu.length).map(g => g.u.nama);
+    return `<p class="redup">${esc(judul)}</p><ul class="tempat">${isi.filter(g => g.regu.length).map(g => `<li><b>${esc(g.u.nama)}</b>${g.regu.map(r => `<div class="orang">${r.regu ? `<small>${esc(r.regu)}</small>` : ""}${r.orang.map(n => {
       const no = noWa(telp.get(n.toLowerCase()));
       return no ? `<a href="https://wa.me/${no}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(n)}">${wajah(n)}${esc(n)}${IKON.wa}</a>` : `<span>${wajah(n)}${esc(n)}</span>`;
-    }).join("")}</div>`).join("")}</li>`;
-  }).join("")}</ul>${kosong.length ? `<p class="belum">Belum diisi: ${esc(kosong.join(", "))}</p>` : ""}`; }).join("");
-  return ada ? isi : `<p class="kosong">Jadwal untuk shift ini belum diisi.${peran === "admin" ? ` <a href="admin.html#piket">Isi jadwal</a>` : ""}</p>`;
+    }).join("")}</div>`).join("")}</li>`).join("")}</ul>${kosong.length ? `<p class="belum">Belum diisi: ${esc(kosong.join(", "))}</p>` : ""}`;
+  }).join("");
 }
 function isiSiaga(url) {
   const web = `<a href="${esc(urlAman(url))}" target="_blank" rel="noopener">Buka jadwal lengkap</a>`;
@@ -129,10 +135,10 @@ function isiSiaga(url) {
 /* Keterangan pendek di tombol kelompok: shift dan jumlah petugas yang sedang bertugas. */
 function statusKelompok(k) {
   if (!peran) return { teks: "Perlu PIN", lampu: "kunci" };
-  const konf = piket.kelompok[k.id], aktif = shiftAktif(konf.shift);
-  if (!piketSiap || duaHari(Date.now()).some(t => !bulan[t.slice(0, 7)])) return { teks: "Memuat jadwal", lampu: "" };
-  const n = aktif.reduce((a, s) => a + konf.unit.reduce((b, u) => b + uraiRegu(isiSel(k.id, u, konf.shift, s.id, s.tgl, bulan[s.tgl.slice(0, 7)])).reduce((c, r) => c + (r.orang.length || 1), 0), 0), 0);
-  return n ? { teks: `${n} petugas, sampai ${aktif[0].selesai}`, lampu: "nyala" } : { teks: aktif.length ? "Belum diisi" : "Tidak ada shift", lampu: "" };
+  if (!jadwalSiap()) return { teks: "Memuat jadwal", lampu: "" };
+  const semua = giliranKini(k), jaga = semua.filter(g => !sehariPenuh(g.s)), dihitung = jaga.length ? jaga : semua;
+  const n = dihitung.reduce((a, g) => a + g.regu.reduce((c, r) => c + (r.orang.length || 1), 0), 0), s = dihitung[0]?.s;
+  return n ? { teks: `${n} petugas, ${sehariPenuh(s) ? "24 jam" : `sampai ${s.selesai}`}`, lampu: "nyala" } : { teks: semua.length ? "Belum diisi" : "Tidak ada shift", lampu: "" };
 }
 function statusSiaga(url) {
   if (siaga?.url !== url) return { teks: "Memuat jadwal", lampu: "" };
