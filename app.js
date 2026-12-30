@@ -1,10 +1,9 @@
 /* Halaman portal: beranda, temuan, lapor, dan rincian temuan. */
 import { FOTO_URL, UMUM_AWAL } from "./config.js";
 import { bukaData, MODE_COBA, TERBUKA } from "./data.js";
-import { $, esc, HARI, urlAman, hariIni, tglPanjang, tglJam, tglPendek, lama, idBaru, pesan, tulis, artiGalat, IKON, ikon, kartuNyala, lengkapiPublik, perKategori, logoLink, gambarLogo, perbaruiLogo } from "./util.js";
-import { adegan, waktuLangit, jamDinding } from "./adegan.js";
+import { $, esc, HARI, urlAman, hariIni, tglPanjang, tglJam, tglPendek, lama, idBaru, pesan, tulis, artiGalat, IKON, ikon, kartuNyala, lengkapiPublik, perKategori, logoLink, gambarLogo, perbaruiLogo, jamDinding } from "./util.js";
 import { kecilkan, antrekan, batalAntre, fotoLokal, jumlahAntre, kirimAntrean, srcDrive, srcDriveCadangan } from "./foto.js";
-import { KELOMPOK, lengkapiPiket, isiSel, uraiRegu, shiftAktif, duaHari, alamatSiaga, ambilJadwal, siagaSekarang, shiftUnit, sehariPenuh } from "./piket.js";
+import { KELOMPOK, lengkapiPiket, isiSel, kunciSel, uraiRegu, shiftAktif, duaHari, alamatSiaga, ambilJadwal, siagaSekarang, shiftUnit, sehariPenuh } from "./piket.js";
 
 const simpanan = (k, v) => {
   try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; }
@@ -43,8 +42,8 @@ const baris = t => `<a class="baris" href="#/temuan/${esc(t.id)}">
   ${sisa(t)}</a>`;
 
 /* ---------- beranda ---------- */
-/* kelompok piket yang sedang dibuka */
-let pilihPiket = "";
+/* kelompok piket yang sedang dibuka, tab temuan, dan kategori link yang dipilih */
+let pilihPiket = "", tabTemuan = "semua", tabKat = {};
 function ringkasTemuan() {
   if (!peran || !nyala("temuan")) return "Satu pintu untuk semua aplikasi dan jadwal piket kita.";
   if (!temuan) return "Memuat temuan lapangan.";
@@ -53,54 +52,93 @@ function ringkasTemuan() {
   return h.lewat ? `${h.lewat} temuan sudah lewat target.` : "Semua temuan masih dalam target.";
 }
 function beranda() {
-  const h = hitung(), depan = nama().split(" ")[0];
-  const angka = (n, teks, grup, kelas) => `<a class="${n ? kelas : "nol"}" href="#/temuan" data-grup="${grup}"><b>${n}</b><span>${teks}</span></a>`;
-  return `<section class="buka"><div class="lebar buka-isi">
-    <div class="sapa"><p class="tgl">${tglPanjang(Date.now())}</p><h1>Ya'ahowu, ${esc(peran && depan ? depan : "Gunungsitoli")}</h1><p class="lanjut">${ringkasTemuan()}</p>
-      <div class="aksi">${peran ? `<button class="tbl utama" data-aksi="lapor">Lapor temuan</button><button class="tbl" data-aksi="rekap">Bagikan rekap</button>` : `<button class="tbl utama" data-aksi="masuk">Masuk dengan PIN</button>`}</div></div>
-    <div class="sisi"><p class="jam-besar" data-jam aria-hidden="true"></p>
-      ${peran && temuan && nyala("temuan") ? `<div class="angka">${angka(h.bahaya, "Bahaya", "terbuka", "bahaya")}${angka(h.lewat, "Lewat target", "lewat", "lewat")}${angka(h.semua, "Terbuka", "terbuka", "semua")}</div>` : ""}</div>
-  </div>${adegan}</section>
-  <div class="lebar papan">
-    ${kartuLink("aplikasi", "Aplikasi kita", publik.tautan)}${kartuLink("administrasi", "Administrasi Teknik", publik.administrasi)}
-    <div class="dua">${nyala("temuan") ? `<section class="kartu" aria-labelledby="jdlPerlu"><div class="kepala"><h2 id="jdlPerlu">Temuan belum selesai</h2>${peran ? `<a class="tlink" href="#/temuan" data-grup="terbuka">Lihat semua${temuan ? ` (${temuan.length})` : ""}</a>` : ""}</div>
-      ${perluPerhatian()}</section>` : ""}${bagianPengumuman()}</div>
-    ${bagianPiket()}
-  </div>`;
+  const depan = nama().split(" ")[0];
+  const utama = kartuLink("aplikasi", "Aplikasi kita", publik.tautan) + bagianTemuan() + kartuLink("administrasi", "Administrasi Teknik", publik.administrasi);
+  const samping = bagianKalender() + bagianPengumuman();
+  return `<div class="papan"><section class="sapa"><div><h1>Ya'ahowu, ${esc(peran && depan ? depan : "Gunungsitoli")}</h1><p>${tglPanjang(Date.now())}. ${ringkasTemuan()}</p></div>
+    <p class="jam-besar" data-jam aria-hidden="true"></p>
+    <div class="aksi">${peran ? `<button class="tbl utama" data-aksi="lapor">Lapor temuan</button><button class="tbl" data-aksi="rekap">Bagikan rekap</button>` : `<button class="tbl utama" data-aksi="masuk">Masuk dengan PIN</button>`}</div></section>
+    ${utama ? `<div class="kol utama">${utama}</div>` : ""}${samping ? `<div class="kol samping">${samping}</div>` : ""}${bagianPiket()}</div>`;
 }
 const nyala = id => kartuNyala(publik, id);
 const tampilLink = daftar => (daftar || []).filter(l => l.tampil !== false);
+const kepalaPanel = (id, gbr, judul, kanan = "") => `<div class="panel-atas"><span class="tanda-ikon">${ikon(gbr)}</span><h2 id="jdl-${id}">${judul}</h2>${kanan}</div>`;
+/* deretan tab di dalam panel */
+const tabPanel = (aksi, label, isi, pilih) => `<div class="pilih" role="group" aria-label="${label}">${isi.map(([k, n, j]) => `<button type="button" data-aksi="${aksi}" data-id="${esc(k)}" aria-pressed="${k === pilih}">${esc(n)}${j === undefined ? "" : ` <span class="jml${j ? "" : " nol"}">${j}</span>`}</button>`).join("")}</div>`;
 /* Ikon kategori bawaan. Kategori buatan admin memakai ikon link pertamanya. */
 const IKON_KAT = { "Isian laporan": "dokumen", "Pantauan pekerjaan": "mata", "Kinerja dan target": "sasaran", "Data aset dan material": "kotak", "Aplikasi PLN": "petir" };
+const KET_KOSONG = "Alamat belum diisi admin";
+const mukaLink = (l, ukuran) => { const g = logoLink(l); return g ? gambarLogo(g, ukuran) : `<span class="bulat">${ikon(l.ikon)}</span>`; };
+const katPilihan = (id, kat) => kat.some(([k]) => k === tabKat[id]) ? tabKat[id] : kat[0]?.[0];
 function kartuLink(id, judul, daftar) {
   if (!nyala(id)) return "";
-  const link = tampilLink(daftar);
-  /* daftar berkategori biasanya panjang, jadi yang tampil hanya kategorinya */
-  const isi = !link.length ? `<p class="kosong">Belum ada link.${peran === "admin" ? ` <a href="admin.html#link">Tambah link</a>` : ""}</p>`
-    : link.some(l => l.kat) ? `<ul class="kategori">${perKategori(link).map(([k, l], i) => `<li><button type="button" class="w${i % 5}" data-aksi="kategori" data-id="${id}" data-kat="${esc(k)}"><span class="bulat">${ikon(IKON_KAT[k] || l[0].ikon)}</span><span><b>${esc(k || "Lainnya")}</b><small>${l.length} link</small></span></button></li>`).join("")}</ul>`
-    : `<ul class="ubin">${link.map((l, i) => {
-      const u = urlAman(l.url), g = logoLink(l), muka = `${g ? gambarLogo(g, 84) : `<span class="bulat">${ikon(l.ikon)}</span>`}<span><b>${esc(l.nama)}</b><small>${u ? esc(l.ket) : "Alamat belum diisi admin"}</small></span>`;
-      return `<li>${u ? `<a class="w${i % 5}" href="${esc(u)}" target="_blank" rel="noopener">${muka}</a>` : `<div class="lepas">${muka}</div>`}</li>`;
+  const link = tampilLink(daftar), kat = link.some(l => l.kat) ? perKategori(link) : null, pilih = kat && katPilihan(id, kat);
+  let isi;
+  if (!link.length) isi = `<p class="kosong">Belum ada link.${peran === "admin" ? ` <a href="admin.html#link">Tambah link</a>` : ""}</p>`;
+  else if (id === "aplikasi" && !kat) isi = `<ul class="ubin">${link.map((l, i) => {
+    const u = urlAman(l.url), muka = `${mukaLink(l, 60)}<b>${esc(l.nama)}</b>`;
+    return `<li>${u ? `<a class="w${i % 5}" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(l.ket)}">${muka}</a>` : `<div class="lepas" title="${KET_KOSONG}">${muka}</div>`}</li>`;
+  }).join("")}</ul>`;
+  else isi = (kat ? tabPanel("kategori-" + id, "Kategori " + judul, kat.map(([k, l]) => [k, k || "Lainnya", l.length]), pilih) : "") +
+    `<ul class="ringkas" data-isi="${id}">${(kat ? kat.find(([k]) => k === pilih)[1] : link).map(l => {
+      const u = urlAman(l.url), muka = `${mukaLink(l, 40)}<span><b>${esc(l.nama)}</b><small>${u ? esc(l.ket) : KET_KOSONG}</small></span>`;
+      return `<li>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${muka}</a>` : `<div>${muka}</div>`}</li>`;
     }).join("")}</ul>`;
-  return `<section aria-labelledby="jdl-${id}"><h2 id="jdl-${id}">${judul}</h2>${isi}</section>`;
+  return `<section class="kartu" id="b-${id}" aria-labelledby="jdl-${id}">${kepalaPanel(id, id === "aplikasi" ? "petak" : "dokumen", judul)}${isi}</section>`;
 }
-function dialogKategori(id, kat) {
-  const isi = tampilLink(id === "administrasi" ? publik.administrasi : publik.tautan).filter(l => (l.kat || "") === kat);
-  $("#dlgLink").innerHTML = kepala("jdlLink", esc(kat || "Lainnya")) + `<div class="dlg-isi"><ul class="ringkas">${isi.map(l => {
-    const u = urlAman(l.url), muka = `<span class="bulat">${ikon(l.ikon)}</span><span><b>${esc(l.nama)}</b><small>${u ? esc(l.ket) : "Alamat belum diisi admin"}</small></span>`;
-    return `<li>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${muka}</a>` : `<div>${muka}</div>`}</li>`;
-  }).join("")}</ul></div>`;
-  buka($("#dlgLink"));
-}function perluPerhatian() {
+function bagianTemuan() {
+  if (!nyala("temuan")) return "";
+  const h = hitung(), ada = peran && temuan;
+  return `<section class="kartu" id="b-temuan" aria-labelledby="jdl-temuan">${kepalaPanel("temuan", "daftar", "Temuan belum selesai", peran ? `<a class="tlink" href="#/temuan" data-grup="terbuka">Lihat semua</a>` : "")}
+    ${ada ? tabPanel("tab-temuan", "Kelompok temuan", [["semua", "Semua", h.semua], ["bahaya", "Bahaya", h.bahaya], ["lewat", "Lewat target", h.lewat], ["kendala", "Terkendala", h.kendala]], tabTemuan) : ""}
+    <div data-isi="temuan">${perluPerhatian()}</div></section>`;
+}
+function perluPerhatian() {
   if (!peran) return `<div class="kosong">Temuan lapangan memuat foto, lokasi, dan nama petugas, jadi hanya terbuka dengan PIN.<br><button class="tbl" data-aksi="masuk">Masuk</button></div>`;
   if (!temuan) return `<p class="kosong">Memuat temuan.</p>`;
   if (!temuan.length) return `<p class="kosong">Semua temuan sudah ditutup. Temuan baru dari lapangan akan muncul di sini.</p>`;
-  return `<div class="daftar">${[...temuan].sort(urut).slice(0, 8).map(baris).join("")}</div>`;
+  const saringan = { bahaya: t => t.tingkat === "Bahaya", lewat, kendala: t => t.status === "Terkendala" }[tabTemuan];
+  const t = (saringan ? temuan.filter(saringan) : [...temuan]).sort(urut);
+  return t.length ? `<div class="daftar">${t.slice(0, 6).map(baris).join("")}</div>${t.length > 6 ? `<p class="belum">${t.length - 6} temuan lain ada di Lihat semua.</p>` : ""}` : `<p class="kosong">Tidak ada temuan di kelompok ini.</p>`;
 }
+
+/* ---------- kalender piket ---------- */
+const kal = { bulan: hariIni().slice(0, 7), tgl: hariIni(), hari: hariIni(), unit: "" };
+const tengahHari = tgl => Date.parse(tgl + "T12:00:00+07:00");
+const geserBulan = (b, n) => { const [t, m] = b.split("-").map(Number); return new Date(Date.UTC(t, m - 1 + n, 1)).toISOString().slice(0, 7); };
+const namaBulan = b => new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", month: "long", year: "numeric" }).format(tengahHari(b + "-01"));
+function bagianKalender() {
+  const kel = KELOMPOK.filter(k => nyala(k.id) && piket.kelompok[k.id].unit.length);
+  if (!kel.length) return "";
+  /* lewat tengah malam, kalender yang masih di "hari ini" ikut berpindah */
+  if (kal.hari !== hariIni()) { if (kal.tgl === kal.hari) { kal.tgl = hariIni(); kal.bulan = kal.tgl.slice(0, 7); } kal.hari = hariIni(); }
+  const semua = kel.flatMap(k => piket.kelompok[k.id].unit.map(u => ({ id: `${k.id}|${u.id}`, k, u })));
+  const p = semua.find(x => x.id === kal.unit) || semua[0], isiBulan = bulan[kal.bulan], shift = shiftUnit(piket.kelompok[p.k.id], p.u);
+  const siap = peran && piketSiap && isiBulan, [th, bl] = kal.bulan.split("-").map(Number);
+  const kosongAwal = new Date(Date.UTC(th, bl - 1, 1)).getUTCDay(), jumlah = new Date(Date.UTC(th, bl, 0)).getUTCDate();
+  let adaGanti = false;
+  const hari = Array.from({ length: jumlah }, (_, i) => {
+    const tgl = `${kal.bulan}-${String(i + 1).padStart(2, "0")}`, ganti = siap && shift.some(s => isiBulan[kunciSel(p.k.id, p.u.id, s.id, tgl)]);
+    adaGanti ||= ganti;
+    return `<button type="button" data-aksi="tanggal" data-id="${tgl}" aria-pressed="${tgl === kal.tgl}"${tgl === hariIni() ? ' aria-current="date"' : ""} aria-label="${tglPanjang(tengahHari(tgl))}${ganti ? ", jadwal diganti" : ""}"${i ? "" : ` style="grid-column:${kosongAwal + 1}"`}>${i + 1}${ganti ? "<i></i>" : ""}</button>`;
+  }).join("");
+  const rinci = !peran ? `<div class="kosong">Nama petugas tiap tanggal terbuka setelah masuk dengan PIN.<br><button class="tbl" data-aksi="masuk">Masuk</button></div>`
+    : `<label class="k" for="kalUnit">Tempat piket</label><select id="kalUnit">${kel.map(k => `<optgroup label="${esc(k.nama)}">${piket.kelompok[k.id].unit.map(u => `<option value="${esc(`${k.id}|${u.id}`)}"${p.id === `${k.id}|${u.id}` ? " selected" : ""}>${esc(u.nama)}</option>`).join("")}</optgroup>`).join("")}</select>
+      <div data-isi="kalender"><h3>${tglPanjang(tengahHari(kal.tgl))}</h3>${!siap ? `<p class="kosong">Memuat jadwal.</p>` : `<ul class="giliran">${shift.map(s => {
+        const regu = uraiRegu(isiSel(p.k.id, p.u, shift, s.id, kal.tgl, bulan[kal.tgl.slice(0, 7)]));
+        return `<li><span><b>${esc(s.nama)}</b><small>${sehariPenuh(s) ? "" : `${esc(s.mulai)} sampai ${esc(s.selesai)}`}</small></span><span>${regu.length ? regu.map(r => esc(r.orang.join(", ") || r.regu)).join("<br>") : `<span class="redup">Belum diisi</span>`}</span></li>`;
+      }).join("")}</ul>`}${adaGanti ? `<p class="belum">Titik kuning menandai tanggal yang jadwalnya diganti.</p>` : ""}</div>`;
+  const panah = (n, gbr, teks) => `<button type="button" data-aksi="kal-geser" data-id="${n}" aria-label="${teks}">${IKON[gbr]}</button>`;
+  return `<section class="kartu" id="b-kalender" aria-labelledby="jdl-kalender">${kepalaPanel("kalender", "kalender", "Kalender piket", kal.tgl === hariIni() && kal.bulan === hariIni().slice(0, 7) ? "" : `<button type="button" class="tlink" data-aksi="hari-ini">Hari ini</button>`)}
+    <div class="kal-atas">${panah(-1, "kiri", "Bulan sebelumnya")}<b aria-live="polite">${namaBulan(kal.bulan)}</b>${panah(1, "kanan", "Bulan berikutnya")}</div>
+    <div class="kal"><div class="kal-hari" aria-hidden="true">${["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"].map(x => `<span>${x}</span>`).join("")}</div><div class="kal-tgl">${hari}</div></div>${rinci}</section>`;
+}
+
 const noWa = s => String(s || "").replace(/\D/g, "").replace(/^0/, "62");
 /* inisial nama dengan warna yang selalu sama untuk orang yang sama */
 const wajah = n => `<span class="wajah w${[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % 5}" aria-hidden="true">${esc(n.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join(""))}</span>`;
-const orang = (atas, bawah, telp) => `<li>${wajah(atas)}<div><b>${esc(atas)}</b><small>${esc(bawah)}</small></div>${telp ? `<a class="wa" href="https://wa.me/${noWa(telp)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(atas)}">${IKON.wa}</a>` : ""}</li>`;/* Shift yang sedang berjalan di tiap kantor, posisi, atau pos. */
+const orang = (atas, bawah, telp) => `<li>${wajah(atas)}<div><b>${esc(atas)}</b><small>${esc(bawah)}</small></div>${telp ? `<a class="wa" href="https://wa.me/${noWa(telp)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(atas)}">${IKON.wa}</a>` : ""}</li>`;
+/* Shift yang sedang berjalan di tiap kantor, posisi, atau pos. */
 const jadwalSiap = () => piketSiap && duaHari(Date.now()).every(t => bulan[t.slice(0, 7)]);
 /** Semua giliran yang sedang berjalan di satu kelompok. Tiap tempat boleh punya jam sendiri. */
 const giliranKini = k => { const konf = piket.kelompok[k.id]; return konf.unit.flatMap(u => { const shift = shiftUnit(konf, u); return shiftAktif(shift).map(s => ({ u, s, regu: uraiRegu(isiSel(k.id, u, shift, s.id, s.tgl, bulan[s.tgl.slice(0, 7)])) })); }); };
@@ -150,25 +188,112 @@ function statusSiaga(url) {
   return p ? { teks: `${p.koordinator.length + p.regu.length} petugas, sampai ${p.selesai}`, lampu: "nyala" } : { teks: siaga.data ? "Tidak ada siaga" : "Belum bisa dimuat", lampu: "" };
 }
 const TOMBOL_PIKET = { yantek: ["Yantek", "alat"], gangguan: ["Dinas Gangguan", "petir"], siaga: ["Piket Siaga", "perisai"], satpam: ["Satpam", "orang"] };
+const daftarPiket = () => ["yantek", "gangguan", "siaga", "satpam"].filter(id => nyala(id) && (id !== "siaga" || alamatSiaga(publik)));
 function bagianPiket() {
-  const url = alamatSiaga(publik), daftar = ["yantek", "gangguan", "siaga", "satpam"].filter(id => nyala(id) && (id !== "siaga" || url));
+  const url = alamatSiaga(publik), daftar = daftarPiket();
   if (!daftar.length) return "";
   const status = Object.fromEntries(daftar.map(id => [id, id === "siaga" ? statusSiaga(url) : statusKelompok(KELOMPOK.find(k => k.id === id))]));
   /* yang terbuka lebih dulu: kelompok yang jadwalnya sudah ada isinya */
   const dipilih = daftar.includes(pilihPiket) ? pilihPiket : daftar.find(id => status[id].lampu === "nyala") || (!peran && daftar.includes("siaga") ? "siaga" : daftar[0]);
   const kel = KELOMPOK.find(k => k.id === dipilih);
   const isi = dipilih === "siaga" ? isiSiaga(url) : peran ? isiKelompok(kel) : `<div class="kosong"><p>Nama petugas ${esc(kel.nama)} terbuka setelah masuk dengan PIN.</p><button class="tbl" data-aksi="masuk">Masuk</button></div>`;
-  return `<section aria-labelledby="jdlPiket"><h2 id="jdlPiket">Piket sekarang</h2><div class="piket"><div class="piket-pilih">${daftar.map((id, i) => {
+  return `<section class="kartu piket b-lebar" id="b-piket" aria-labelledby="jdl-piket">${kepalaPanel("piket", "orang", "Piket sekarang")}<div class="piket-pilih">${daftar.map((id, i) => {
     const s = status[id];
     return `<button type="button" class="w${i}" data-aksi="piket" data-id="${id}" aria-pressed="${id === dipilih}"><span class="bulat">${ikon(TOMBOL_PIKET[id][1])}</span><span><b>${TOMBOL_PIKET[id][0]}</b><small><i class="lampu ${s.lampu}"></i>${esc(s.teks)}</small></span></button>`;
-  }).join("")}</div><div class="piket-isi">${isi}</div></div></section>`;
+  }).join("")}</div><div class="piket-isi" data-isi="piket">${isi}</div></section>`;
 }
 function bagianPengumuman() {
   if (!peran || !nyala("pengumuman")) return "";
   const p = pengumuman.filter(x => x.sampai >= hariIni()).sort((a, b) => a.sampai.localeCompare(b.sampai));
-  return `<section class="kartu" aria-labelledby="jdlUmum"><div class="kepala"><h2 id="jdlUmum">Pengumuman</h2>${manajer() ? `<a class="tlink" href="admin.html#pengumuman">Tulis</a>` : ""}</div>
+  return `<section class="kartu" id="b-pengumuman" aria-labelledby="jdl-pengumuman">${kepalaPanel("pengumuman", "corong", "Pengumuman", manajer() ? `<a class="tlink" href="admin.html#pengumuman">Tulis</a>` : "")}
     ${p.length ? `<ul class="umum">${p.map(x => `<li><h3>${esc(x.judul)}</h3><p>${esc(x.isi)}</p><small>Berlaku sampai ${tglPendek(Date.parse(x.sampai + "T12:00:00+07:00"))}</small></li>`).join("")}</ul>` : `<p class="kosong">Tidak ada pengumuman yang berlaku.</p>`}</section>`;
 }
+
+/* ---------- menu samping dan pencarian ---------- */
+const layarLebar = matchMedia("(min-width:1000px)");
+let sampingTerakhir = "";
+function menuSamping() {
+  const aplikasi = nyala("aplikasi") ? tampilLink(publik.tautan) : [], adm = nyala("administrasi") ? tampilLink(publik.administrasi) : [];
+  const luar = l => { const u = urlAman(l.url); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l.nama)}</a>` : ""; };
+  const grup = (id, gbr, judul, isi) => isi ? `<details data-rinci="${id}" name="sisi"><summary title="${judul}">${ikon(gbr)}<span>${judul}</span>${IKON.turun}</summary><div>${isi}</div></details>` : "";
+  const l = peran && temuan && nyala("temuan") ? hitung().lewat : 0;
+  return `<a href="#/" data-menu="beranda" title="Beranda">${IKON.rumah}<span>Beranda</span></a>
+    <a href="#/temuan" data-menu="temuan" title="Temuan lapangan">${IKON.daftar}<span>Temuan lapangan</span>${l ? `<em aria-label="${l} lewat target">${l}</em>` : ""}</a>
+    ${grup("aplikasi", "petak", "Aplikasi kita", aplikasi.map(luar).join(""))}
+    ${grup("administrasi", "dokumen", "Administrasi Teknik", adm.some(x => x.kat) ? perKategori(adm).map(([k, x]) => `<button type="button" data-aksi="ke-kategori" data-id="${esc(k)}">${ikon(IKON_KAT[k] || x[0].ikon)}${esc(k || "Lainnya")}</button>`).join("") : adm.map(luar).join(""))}
+    ${grup("piket", "orang", "Piket sekarang", daftarPiket().map(id => `<button type="button" data-aksi="ke-piket" data-id="${id}">${ikon(TOMBOL_PIKET[id][1])}${TOMBOL_PIKET[id][0]}</button>`).join(""))}
+    ${daftarPiket().some(id => id !== "siaga") ? `<button type="button" data-aksi="ke-bagian" data-id="kalender" title="Kalender piket">${IKON.kalender}<span>Kalender piket</span></button>` : ""}
+    <a class="bawah" href="admin.html" title="Admin">${IKON.atur}<span>Admin</span></a>`;
+}
+function gambarSamping() {
+  const html = menuSamping(), el = $("#sisi");
+  if (html === sampingTerakhir) return;
+  const rinci = el.querySelector("details[open]")?.dataset.rinci;
+  el.innerHTML = sampingTerakhir = html;
+  el.querySelectorAll("details").forEach(d => { d.open = d.dataset.rinci === rinci; });
+}
+/* Layar lebar: menu menciut menjadi ikon. Layar kecil: menu keluar dari kiri. */
+function aturMenu(buka) {
+  const b = document.body, lebar = layarLebar.matches;
+  if (lebar) { b.classList.remove("menu-buka"); b.classList.toggle("ciut", !buka); simpanan("gusit-menu", buka); }
+  else b.classList.toggle("menu-buka", buka);
+  $("#tombolMenu").setAttribute("aria-expanded", buka);
+  if (!lebar && buka) $("#sisi a").focus();
+}
+const menuTerbuka = () => layarLebar.matches ? !document.body.classList.contains("ciut") : document.body.classList.contains("menu-buka");
+/** Menuju satu bagian beranda, dari halaman mana pun. */
+function keBagian(id) {
+  if (rute()[0]) { history.pushState(null, "", "#/"); pindah(); } else gambar();
+  const el = $("#b-" + id); if (!el) return;
+  el.scrollIntoView({ behavior: tenang.matches ? "auto" : "smooth", block: "start" });
+  if (!tenang.matches) el.animate([{ boxShadow: "0 0 0 3px #ffd02e" }, { boxShadow: "0 0 0 3px #ffd02e", offset: .6 }, { boxShadow: "0 0 0 3px #ffd02e00" }], { duration: 1500 });
+}
+const tenang = matchMedia("(prefers-reduced-motion:reduce)");
+/** Menggambar ulang setelah tab atau tanggal ditekan: fokus tetap, dan isi yang berubah bergeser halus. */
+function tekan(tombol, isi, arah = 0) {
+  const kunci = `[data-aksi="${tombol.dataset.aksi}"][data-id="${CSS.escape(tombol.dataset.id)}"]`, geser = tombol.closest(".pilih")?.scrollLeft;
+  gambar();
+  const baru = $("#isi " + kunci);
+  if (baru) { if (geser) baru.closest(".pilih").scrollLeft = geser; baru.focus({ preventScroll: true }); }
+  if (!tenang.matches) $(isi)?.animate([{ opacity: 0, transform: arah ? `translateX(${arah * 18}px)` : "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.7,.3,1)" });
+}
+/** Mencari di aplikasi, link administrasi, temuan terbuka, dan kontak petugas. */
+function hasilCari(q) {
+  const kata = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!kata.length) return "";
+  const cocok = (...t) => { const s = t.join(" ").toLowerCase(); return kata.every(k => s.includes(k)); };
+  const link = d => tampilLink(d).filter(l => urlAman(l.url) && cocok(l.nama, l.ket, l.kat || "")).map(l => [urlAman(l.url), mukaLink(l, 34), l.nama, l.kat || l.ket, true]);
+  const grup = [
+    ["Aplikasi", nyala("aplikasi") ? link(publik.tautan) : []],
+    ["Administrasi Teknik", nyala("administrasi") ? link(publik.administrasi) : []],
+    ["Temuan", (nyala("temuan") && temuan || []).filter(t => cocok(t.jenis, t.uraian, t.lokasi, t.penyulang, t.id)).sort(urut).map(t => ["#/temuan/" + t.id, `<span class="bulat">${IKON.daftar}</span>`, t.jenis, tempat(t), false])],
+    ["Petugas", piket.kontak.filter(o => noWa(o.telp) && cocok(o.nama)).map(o => ["https://wa.me/" + noWa(o.telp), wajah(o.nama), o.nama, "Buka WhatsApp", true])]
+  ].filter(([, d]) => d.length);
+  return grup.length ? grup.map(([n, d]) => `<p>${n}</p>${d.slice(0, 5).map(([u, g, a, b, luar]) => `<a href="${esc(u)}"${luar ? ' target="_blank" rel="noopener"' : ""}>${g}<span><b>${esc(a)}</b><small>${esc(b)}</small></span></a>`).join("")}`).join("")
+    : `<p class="kosong">Tidak ada yang cocok.${peran ? "" : " Temuan dan petugas baru ikut dicari setelah masuk."}</p>`;
+}
+function gambarCari() { const h = $("#hasil"), isi = hasilCari($("#cariSemua").value); h.innerHTML = isi; h.hidden = !isi; }
+const tutupCari = () => { $("#hasil").hidden = true; };
+$("#cariSemua").addEventListener("input", gambarCari);
+$("#cariSemua").addEventListener("focus", gambarCari);
+$("#kotakCari").addEventListener("focusout", e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) tutupCari(); });
+$("#kotakCari").addEventListener("keydown", e => {
+  const link = [...$("#hasil").querySelectorAll("a")], i = link.indexOf(document.activeElement);
+  if (e.key === "Escape") { $("#cariSemua").value = ""; $("#cariSemua").focus(); tutupCari(); }
+  else if (e.key === "Enter" && i < 0 && link[0]) { e.preventDefault(); link[0].click(); }
+  else if (e.key === "ArrowDown" && link.length) { e.preventDefault(); link[Math.min(i + 1, link.length - 1)].focus(); }
+  else if (e.key === "ArrowUp" && link.length) { e.preventDefault(); (i > 0 ? link[i - 1] : $("#cariSemua")).focus(); }
+});
+document.addEventListener("click", e => {
+  if (!e.target.closest("#kotakCari") || e.target.closest("#hasil a")) tutupCari();
+  const s = e.target.closest("#sisi summary");
+  if (s && document.body.classList.contains("ciut") && layarLebar.matches) { e.preventDefault(); aturMenu(true); s.parentElement.open = true; }
+  if (!layarLebar.matches && e.target.closest("#sisi a, #sisi button")) aturMenu(false);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("menu-buka")) { aturMenu(false); $("#tombolMenu").focus(); } });
+layarLebar.addEventListener("change", () => { document.body.classList.remove("menu-buka"); $("#tombolMenu").setAttribute("aria-expanded", menuTerbuka()); });
+document.body.classList.toggle("ciut", simpanan("gusit-menu") === false);
+$("#tombolMenu").setAttribute("aria-expanded", menuTerbuka());
 
 /* ---------- daftar temuan ---------- */
 const GRUP = [["terbuka", "Terbuka"], ["lewat", "Lewat target"], ["kendala", "Terkendala"], ["arsip", "Sudah ditutup"]];
@@ -214,6 +339,7 @@ function gambar() {
     }
     gambarTerakhir = html;
   }
+  gambarSamping();
   document.querySelectorAll("[data-menu]").forEach(a => a.dataset.menu === hal ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   $("#tombolAkun").textContent = peran ? nama().split(" ")[0] || NAMA_PERAN[peran] : "Masuk";
   document.body.classList.toggle("tanpa-lapor", !peran);
@@ -221,13 +347,8 @@ function gambar() {
   gambarJam();
   gambarStatus();
 }
-/* jam dan warna langit tidak ikut menggambar ulang halaman */
-function gambarJam() {
-  const j = $("[data-jam]"); if (j) j.textContent = jamDinding();
-  if (document.body.dataset.langit === waktuLangit()) return;
-  document.body.dataset.langit = waktuLangit();
-  $("meta[name=theme-color]").content = getComputedStyle(document.body).getPropertyValue("--l1").trim();
-}
+/* jam tidak ikut menggambar ulang halaman */
+function gambarJam() { const j = $("[data-jam]"); if (j) j.textContent = jamDinding(); }
 function gambarStatus() {
   const tunda = (temuan || []).filter(t => t.menunggu).length;
   const b = [];
@@ -424,8 +545,17 @@ document.addEventListener("click", async e => {
     case "akun": peran ? dialogAkun() : dialogMasuk(); break;
     case "keluar": $("#dlgMasuk").close(); await db.keluar(); break;
     case "lapor": dialogLapor(); break;
-    case "piket": pilihPiket = a.dataset.id; gambar(); $(`[data-aksi=piket][data-id=${pilihPiket}]`)?.focus({ preventScroll: true }); break;
-    case "kategori": dialogKategori(a.dataset.id, a.dataset.kat); break;
+    case "piket": pilihPiket = a.dataset.id; tekan(a, "[data-isi=piket]"); break;
+    case "tab-temuan": tabTemuan = a.dataset.id; tekan(a, "[data-isi=temuan]"); break;
+    case "kategori-aplikasi": tabKat.aplikasi = a.dataset.id; tekan(a, "[data-isi=aplikasi]"); break;
+    case "kategori-administrasi": tabKat.administrasi = a.dataset.id; tekan(a, "[data-isi=administrasi]"); break;
+    case "tanggal": kal.tgl = a.dataset.id; tekan(a, "[data-isi=kalender]"); break;
+    case "kal-geser": kal.bulan = geserBulan(kal.bulan, +a.dataset.id); kal.tgl = kal.bulan === hariIni().slice(0, 7) ? hariIni() : kal.bulan + "-01"; pantauBulan(); tekan(a, ".kal", +a.dataset.id); break;
+    case "hari-ini": kal.tgl = hariIni(); kal.bulan = kal.tgl.slice(0, 7); pantauBulan(); gambar(); $("#isi [data-aksi=tanggal][aria-current]")?.focus({ preventScroll: true }); break;
+    case "ke-kategori": tabKat.administrasi = a.dataset.id; keBagian("administrasi"); break;
+    case "ke-piket": pilihPiket = a.dataset.id; keBagian("piket"); break;
+    case "ke-bagian": keBagian(a.dataset.id); break;
+    case "menu": aturMenu(!menuTerbuka()); break;
     case "tutup": a.closest("dialog").close(); break;
     case "bagikan": bagikan(terbuka); break;
     case "rekap": rekap(); break;
@@ -473,6 +603,7 @@ document.addEventListener("change", async e => {
     }
     if (form.isConnected) gambarFotoForm(form);
   }
+  if (e.target.id === "kalUnit") { kal.unit = e.target.value; simpanan("gusit-kal", kal.unit); gambar(); $("#kalUnit").focus({ preventScroll: true }); }
   if (e.target.id === "pilihPyl") { saring.penyulang = e.target.value; $("#daftar").innerHTML = isiDaftar(); }
 });
 document.addEventListener("input", e => { if (e.target.id === "cari") { saring.cari = e.target.value; $("#daftar").innerHTML = isiDaftar(); } });
@@ -499,7 +630,6 @@ setInterval(() => { if (!document.hidden) { pantauBulan(); gambar(); } }, 60000)
 setInterval(() => { if (!document.hidden) muatSiaga(); }, 1800000);
 setInterval(kirimFoto, 180000);
 setInterval(gambarJam, 5000);
-document.querySelectorAll("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d && d.id === "dlgLink") d.close(); }));
 
 /* ---------- mulai ---------- */
 async function muatSiaga() {
@@ -513,13 +643,14 @@ async function muatSiaga() {
   if (data) simpanan("gusit-siaga", siaga);
   gambar();
 }
-/* Jadwal hari ini dan kemarin, karena shift malam bisa melewati pergantian bulan. */
+/* Jadwal hari ini dan kemarin, karena shift malam bisa melewati pergantian bulan, ditambah bulan yang dibuka di kalender. */
 function pantauBulan() {
   if (!peran || !db) return;
-  const perlu = new Set(duaHari(Date.now()).map(t => t.slice(0, 7)));
+  const perlu = new Set([...duaHari(Date.now()).map(t => t.slice(0, 7)), kal.bulan]);
   for (const b of Object.keys(stopBulan)) if (!perlu.has(b)) { stopBulan[b](); delete stopBulan[b]; delete bulan[b]; }
   for (const b of perlu) stopBulan[b] ||= db.pantauJadwal(b, d => { bulan[b] = d?.isi || {}; gambar(); }, e => pesan(artiGalat(e), true));
-}let siapMasuk = false;
+}
+let siapMasuk = false;
 function mulaiPantau() {
   berhenti.forEach(f => f()); berhenti = [];
   Object.values(stopBulan).forEach(f => f()); stopBulan = {}; bulan = {};
@@ -538,6 +669,7 @@ function mulaiPantau() {
     }, galat)
   ];
 }
+kal.unit = simpanan("gusit-kal") || "";
 $("#pitaCoba").hidden = !MODE_COBA;
 gambar();
 try {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#12284c" />
+  <meta name="theme-color" content="#0e2148" />
   <meta name="robots" content="noindex" />
   <meta name="description" content="Pintu masuk aplikasi dan pantauan temuan lapangan ULP Gunungsitoli." />
   <title>ULP Gusit Portal</title>
@@ -20,30 +20,29 @@
   <a class="lompat" href="#isi">Langsung ke isi</a>
   <p class="pita" id="pitaCoba" hidden>Mode coba. Data hanya ada di perangkat ini dan belum dibagikan ke siapa pun.</p>
 
-  <header class="bilah">
-    <div class="lebar bilah-isi">
-      <a class="merek" href="#/"><img src="assets/logo.svg" alt="" width="36" height="36" /><b>ULP Gusit Portal</b></a>
-      <nav class="menu" aria-label="Menu utama">
-        <a href="#/" data-menu="beranda">Beranda</a>
-        <a href="#/temuan" data-menu="temuan">Temuan</a>
-      </nav>
-      <button class="akun" id="tombolAkun" type="button" data-aksi="akun">Masuk</button>
+  <header class="bilah"><div class="bilah-isi">
+    <button class="tmenu" id="tombolMenu" type="button" data-aksi="menu" aria-controls="sisi" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <a class="merek" href="#/"><svg class="lambang" viewBox="2 2 60 60" aria-hidden="true"><g class="cincin" stroke-width="1.6" stroke-linejoin="round"><path fill="#2fb6c3" stroke="#2fb6c3" d="M34.77 5.65A26.5 26.5 0 0 1 56.21 21.22L49.81 24.07C46.98 17.7 44.19 6.63 34.77 5.65z"/><path fill="#ff7b45" stroke="#ff7b45" d="M57.92 26.49A26.5 26.5 0 0 1 49.73 51.69L45.05 46.49C50.23 41.83 59.89 35.75 57.92 26.49z"/><path fill="#9a7bf0" stroke="#9a7bf0" d="M45.25 54.95A26.5 26.5 0 0 1 18.75 54.95L22.25 48.89C28.28 52.37 37.05 59.68 45.25 54.95z"/><path fill="#3cc47c" stroke="#3cc47c" d="M14.27 51.69A26.5 26.5 0 0 1 6.08 26.49L12.93 27.95C11.48 34.76 7.23 45.36 14.27 51.69z"/><path fill="#f2598f" stroke="#f2598f" d="M7.79 21.22A26.5 26.5 0 0 1 29.23 5.65L29.96 12.61C23.03 13.34 11.64 12.57 7.79 21.22z"/></g><path d="M35.5 16.5 21.5 35h9L28 47.500l14.500-19h-9z" fill="#ffd02e" stroke="#ffd02e" stroke-width="2" stroke-linejoin="round"/></svg><b>ULP Gusit Portal</b></a>
+    <div class="cari" id="kotakCari" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      <input id="cariSemua" type="search" placeholder="Cari aplikasi, link, temuan, petugas" aria-label="Cari di portal" autocomplete="off" />
+      <div class="hasil" id="hasil" hidden></div></div>
+    <button class="akun" id="tombolAkun" type="button" data-aksi="akun">Masuk</button>
+  </div></header>
+
+  <div class="rangka">
+    <nav class="sisi" id="sisi" aria-label="Menu utama"></nav>
+    <div class="kolom">
+      <main id="isi" tabindex="-1"></main>
+      <footer class="kaki"><p id="status" role="status">Memuat data</p></footer>
     </div>
-  </header>
-
-  <main id="isi" tabindex="-1"></main>
-
-  <footer class="kaki"><div class="lebar">
-    <span id="status" role="status">Memuat data</span>
-    <a href="admin.html">Admin</a>
-  </div></footer>
+  </div>
+  <button class="tirai" type="button" data-aksi="menu" tabindex="-1" aria-label="Tutup menu"></button>
 
   <button class="lapor-apung" type="button" data-aksi="lapor">Lapor temuan</button>
 
   <dialog id="dlgMasuk" class="dlg kecil" aria-labelledby="jdlMasuk"></dialog>
   <dialog id="dlgLapor" class="dlg" aria-labelledby="jdlLapor"></dialog>
   <dialog id="dlgTemuan" class="dlg" aria-labelledby="jdlTemuan"></dialog>
-  <dialog id="dlgLink" class="dlg" aria-labelledby="jdlLink"></dialog>
   <div id="pesan" class="pesan" popover="manual" role="status"></div>
   <noscript>Portal ini memerlukan JavaScript.</noscript>
 </body>

@@ -15,6 +15,8 @@ export const tglPanjang = ms => new Intl.DateTimeFormat("id-ID", { timeZone: TZ,
 export const tglJam = ms => new Intl.DateTimeFormat("id-ID", { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(ms) + " WIB";
 export const tglPendek = ms => new Intl.DateTimeFormat("id-ID", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" }).format(ms);
 
+export const jamDinding = (ms = Date.now()) => new Intl.DateTimeFormat("id-ID", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }).format(ms);
+
 export function lama(ms) {
   const m = Math.max(1, Math.round(ms / 60000));
   if (m < 60) return m + " menit";
@@ -143,6 +145,13 @@ export const IKON = {
   mata: I('<path d="M2 12s3.500-6.500 10-6.500S22 12 22 12s-3.500 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
   sasaran: I('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/><path d="m12 12 8-8"/>'),
   kotak: I('<path d="m12 3 8.500 4.500v9L12 21l-8.500-4.500v-9z"/><path d="M3.500 7.500 12 12l8.500-4.500M12 12v9"/>'),
+  menu: I('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+  cari: I('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),
+  rumah: I('<path d="M4 11 12 4l8 7v9h-5.500v-5.500h-5V20H4z"/>'),
+  petak: I('<rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/>'),
+  kalender: I('<rect x="4" y="5.500" width="16" height="14.500" rx="2"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/>'),
+  corong: I('<path d="M4 10v4h3.500L14 18.500v-13L7.500 10z"/><path d="M17 9.500a3.500 3.500 0 0 1 0 5M19.500 7a7 7 0 0 1 0 10"/>'),
+  atur: I('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
   tambah: I('<path d="M12 5v14M5 12h14"/>'),
   tutup: I('<path d="m6 6 12 12M18 6 6 18"/>'),
   kamera: I('<path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.300"/>'),
