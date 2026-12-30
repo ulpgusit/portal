@@ -1,7 +1,7 @@
 /* Halaman portal: beranda, temuan, lapor, dan rincian temuan. */
 import { FOTO_URL, UMUM_AWAL } from "./config.js";
 import { bukaData, MODE_COBA, TERBUKA } from "./data.js";
-import { $, esc, HARI, urlAman, hariIni, tglPanjang, tglJam, tglPendek, lama, idBaru, pesan, tulis, artiGalat, IKON, ikon, kartuNyala, lengkapiPublik, perKategori, logoLink, gambarLogo, perbaruiLogo, jamDinding } from "./util.js";
+import { $, esc, HARI, urlAman, hariIni, tglPanjang, tglJam, tglPendek, lama, idBaru, pesan, tulis, artiGalat, IKON, ikon, kartuNyala, lengkapiPublik, perKategori, logoLink, gambarLogo, perbaruiLogo, jamDinding, bukaDalam } from "./util.js";
 import { kecilkan, antrekan, batalAntre, fotoLokal, jumlahAntre, kirimAntrean, srcDrive, srcDriveCadangan } from "./foto.js";
 import { KELOMPOK, lengkapiPiket, isiSel, kunciSel, uraiRegu, shiftAktif, duaHari, alamatSiaga, ambilJadwal, siagaSekarang, shiftUnit, sehariPenuh } from "./piket.js";
 
@@ -69,7 +69,11 @@ const tabPanel = (aksi, label, isi, pilih) => `<div class="pilih" role="group" a
 const IKON_KAT = { "Isian laporan": "dokumen", "Pantauan pekerjaan": "mata", "Kinerja dan target": "sasaran", "Data aset dan material": "kotak", "Aplikasi PLN": "petir" };
 const KET_KOSONG = "Alamat belum diisi admin";
 const mukaLink = (l, ukuran) => { const g = logoLink(l); return g ? gambarLogo(g, ukuran) : `<span class="bulat">${ikon(l.ikon)}</span>`; };
-const katPilihan = (id, kat) => kat.some(([k]) => k === tabKat[id]) ? tabKat[id] : kat[0]?.[0];
+/* Tujuan sebuah link: di dalam portal, atau tab baru dengan tanda panah. */
+const alamatDalam = l => "#/buka/" + encodeURIComponent(l.id);
+const tujuan = l => bukaDalam(l) ? `href="${esc(alamatDalam(l))}"` : `href="${esc(urlAman(l.url))}" target="_blank" rel="noopener"`;
+const tandaKeluar = l => bukaDalam(l) ? "" : `<span class="keluar">${IKON.keluar}<span class="sr">, buka tab baru</span></span>`;
+const katPilihan =(id, kat) => kat.some(([k]) => k === tabKat[id]) ? tabKat[id] : kat[0]?.[0];
 function kartuLink(id, judul, daftar) {
   if (!nyala(id)) return "";
   const link = tampilLink(daftar), kat = link.some(l => l.kat) ? perKategori(link) : null, pilih = kat && katPilihan(id, kat);
@@ -77,12 +81,12 @@ function kartuLink(id, judul, daftar) {
   if (!link.length) isi = `<p class="kosong">Belum ada link.${peran === "admin" ? ` <a href="admin.html#link">Tambah link</a>` : ""}</p>`;
   else if (id === "aplikasi" && !kat) isi = `<ul class="ubin">${link.map((l, i) => {
     const u = urlAman(l.url), muka = `${mukaLink(l, 60)}<b>${esc(l.nama)}</b>`;
-    return `<li>${u ? `<a class="w${i % 5}" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(l.ket)}">${muka}</a>` : `<div class="lepas" title="${KET_KOSONG}">${muka}</div>`}</li>`;
+    return `<li>${u ? `<a class="w${i % 5}" ${tujuan(l)} title="${esc(l.ket)}">${muka}${tandaKeluar(l)}</a>` : `<div class="lepas" title="${KET_KOSONG}">${muka}</div>`}</li>`;
   }).join("")}</ul>`;
   else isi = (kat ? tabPanel("kategori-" + id, "Kategori " + judul, kat.map(([k, l]) => [k, k || "Lainnya", l.length]), pilih) : "") +
     `<ul class="ringkas" data-isi="${id}">${(kat ? kat.find(([k]) => k === pilih)[1] : link).map(l => {
       const u = urlAman(l.url), muka = `${mukaLink(l, 40)}<span><b>${esc(l.nama)}</b><small>${u ? esc(l.ket) : KET_KOSONG}</small></span>`;
-      return `<li>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${muka}</a>` : `<div>${muka}</div>`}</li>`;
+      return `<li>${u ? `<a ${tujuan(l)}>${muka}${tandaKeluar(l)}</a>` : `<div>${muka}</div>`}</li>`;
     }).join("")}</ul>`;
   return `<section class="kartu" id="b-${id}" aria-labelledby="jdl-${id}">${kepalaPanel(id, id === "aplikasi" ? "petak" : "dokumen", judul)}${isi}</section>`;
 }
@@ -165,8 +169,9 @@ function isiKelompok(k) {
     }).join("")}</div>`).join("")}</li>`).join("")}</ul>${kosong.length ? `<p class="belum">Belum diisi: ${esc(kosong.join(", "))}</p>` : ""}`;
   }).join("");
 }
+const linkSiaga = url => ({ id: "siaga", nama: "Piket Siaga", url, ikon: "perisai" });
 function isiSiaga(url) {
-  const web = `<a href="${esc(urlAman(url))}" target="_blank" rel="noopener">Buka jadwal lengkap</a>`;
+  const web = `<a ${tujuan(linkSiaga(url))}>Buka jadwal lengkap</a>`;
   if (siaga?.url !== url) return `<p class="kosong">Memuat jadwal.</p>`;
   if (!siaga.data) return `<p class="kosong">Jadwal belum bisa dimuat. ${web}</p>`;
   const p = siagaSekarang(siaga.data);
@@ -214,7 +219,7 @@ const layarLebar = matchMedia("(min-width:1000px)");
 let sampingTerakhir = "";
 function menuSamping() {
   const aplikasi = nyala("aplikasi") ? tampilLink(publik.tautan) : [], adm = nyala("administrasi") ? tampilLink(publik.administrasi) : [];
-  const luar = l => { const u = urlAman(l.url); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l.nama)}</a>` : ""; };
+  const luar = l => urlAman(l.url) ? `<a ${tujuan(l)}>${esc(l.nama)}${tandaKeluar(l)}</a>` : "";
   const grup = (id, gbr, judul, isi) => isi ? `<details data-rinci="${id}" name="sisi"><summary title="${judul}">${ikon(gbr)}<span>${judul}</span>${IKON.turun}</summary><div>${isi}</div></details>` : "";
   const l = peran && temuan && nyala("temuan") ? hitung().lewat : 0;
   return `<a href="#/" data-menu="beranda" title="Beranda">${IKON.rumah}<span>Beranda</span></a>
@@ -262,7 +267,7 @@ function hasilCari(q) {
   const kata = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!kata.length) return "";
   const cocok = (...t) => { const s = t.join(" ").toLowerCase(); return kata.every(k => s.includes(k)); };
-  const link = d => tampilLink(d).filter(l => urlAman(l.url) && cocok(l.nama, l.ket, l.kat || "")).map(l => [urlAman(l.url), mukaLink(l, 34), l.nama, l.kat || l.ket, true]);
+  const link = d => tampilLink(d).filter(l => urlAman(l.url) && cocok(l.nama, l.ket, l.kat || "")).map(l => [bukaDalam(l) ? alamatDalam(l) : urlAman(l.url), mukaLink(l, 34), l.nama, l.kat || l.ket, !bukaDalam(l)]);
   const grup = [
     ["Aplikasi", nyala("aplikasi") ? link(publik.tautan) : []],
     ["Administrasi Teknik", nyala("administrasi") ? link(publik.administrasi) : []],
@@ -326,8 +331,49 @@ async function muatArsip() {
 /* ---------- gambar halaman ---------- */
 const rute = () => location.hash.replace(/^#\/?/, "").split("/");
 let gambarTerakhir = "";
+/* ---------- aplikasi di dalam portal ---------- */
+/* Aplikasi yang terakhir dibuka tetap hidup saat kembali ke beranda, supaya isian yang belum disimpan tidak hilang. */
+let aplikasiBuka = null, publikSiap = false, bingkaiTerakhir = "";
+const cariLink = id => id === "siaga" && alamatSiaga(publik) ? linkSiaga(alamatSiaga(publik)) : [...tampilLink(publik.tautan), ...tampilLink(publik.administrasi)].find(l => l.id === id);
+function gambarBingkai() {
+  const el = $("#bingkai"), id = decodeURIComponent(rute()[1] || "");
+  if (aplikasiBuka?.id === id) { document.title = `${aplikasiBuka.nama} | ULP Gusit Portal`; return; }
+  const l = cariLink(id), u = l && urlAman(l.url), isi = u && bukaDalam(l);
+  aplikasiBuka = isi ? l : null;
+  const g = isi && logoLink(l);
+  document.title = `${l?.nama || "Aplikasi"} | ULP Gusit Portal`;
+  const html = `<div class="bingkai-atas"><a class="balik" href="#/">${IKON.kiri}<span>Kembali</span></a>${g ? gambarLogo(g, 28) : ""}<b>${esc(l?.nama || "Aplikasi")}</b>
+    ${isi ? `<button type="button" data-aksi="muat-ulang" aria-label="Muat ulang ${esc(l.nama)}" title="Muat ulang">${IKON.ulang}</button>` : ""}${u ? `<a href="${esc(u)}" target="_blank" rel="noopener" aria-label="Buka ${esc(l.nama)} di tab baru" title="Buka di tab baru">${IKON.keluar}</a>` : ""}</div>
+    <div class="bingkai-isi"><p class="kosong" role="status">${isi ? `Memuat ${esc(l.nama)}. Bila tetap kosong, tekan tanda panah di kanan atas untuk membukanya di tab baru.` : u ? "Aplikasi ini hanya bisa dibuka di tab baru. Tekan tanda panah di kanan atas." : publikSiap ? "Aplikasi ini sudah tidak ada di portal." : "Memuat aplikasi."}</p></div>`;
+  /* pesan yang sama tidak digambar ulang, supaya fokus tidak direbut */
+  if (!isi && html === bingkaiTerakhir) return;
+  el.innerHTML = bingkaiTerakhir = html;
+  if (isi) pasangBingkai();
+  $(".balik", el).focus({ preventScroll: true });
+}
+function pasangBingkai() {
+  const wadah = $("#bingkai .bingkai-isi"), f = document.createElement("iframe");
+  f.title = aplikasiBuka.nama;
+  /* tanpa izin ini, GPS, kamera, dan tombol bagikan di dalam aplikasi tidak jalan */
+  f.allow = "geolocation; camera; microphone; clipboard-read; clipboard-write; web-share; fullscreen; accelerometer; gyroscope; magnetometer";
+  f.addEventListener("load", () => wadah.classList.add("siap"));
+  wadah.classList.remove("siap"); $("iframe", wadah)?.remove();
+  f.src = urlAman(aplikasiBuka.url); wadah.append(f);
+}
 function gambar() {
-  const hal = rute()[0] === "temuan" ? "temuan" : "beranda";
+  const hal = { temuan: "temuan", buka: "buka" }[rute()[0]] || "beranda", dalam = hal === "buka";
+  $("#isi").hidden = dalam; $("#bingkai").hidden = !dalam;
+  if (dalam) gambarBingkai(); else { document.title = "ULP Gusit Portal"; gambarIsi(hal); }
+  gambarSamping();
+  document.querySelectorAll("[data-menu]").forEach(a => a.dataset.menu === hal ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  document.querySelectorAll('#sisi a[href^="#/buka/"]').forEach(a => dalam && a.getAttribute("href") === location.hash ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  $("#tombolAkun").textContent = peran ? nama().split(" ")[0] || NAMA_PERAN[peran] : "Masuk";
+  document.body.classList.toggle("tanpa-lapor", !peran);
+  document.body.dataset.hal = hal;
+  gambarJam();
+  gambarStatus();
+}
+function gambarIsi(hal) {
   const fokusCari = document.activeElement?.id === "cari" && hal === "temuan";
   const html = hal === "temuan" ? halamanTemuan() : beranda();
   if (html !== gambarTerakhir) {
@@ -339,13 +385,6 @@ function gambar() {
     }
     gambarTerakhir = html;
   }
-  gambarSamping();
-  document.querySelectorAll("[data-menu]").forEach(a => a.dataset.menu === hal ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  $("#tombolAkun").textContent = peran ? nama().split(" ")[0] || NAMA_PERAN[peran] : "Masuk";
-  document.body.classList.toggle("tanpa-lapor", !peran);
-  document.body.dataset.hal = hal;
-  gambarJam();
-  gambarStatus();
 }
 /* jam tidak ikut menggambar ulang halaman */
 function gambarJam() { const j = $("[data-jam]"); if (j) j.textContent = jamDinding(); }
@@ -561,6 +600,7 @@ document.addEventListener("click", async e => {
     case "rekap": rekap(); break;
     case "arsip-lagi": batasArsip += 50; muatArsip(); break;
     case "gps": ambilGps(a); break;
+    case "muat-ulang": pasangBingkai(); break;
   }
 });
 function ambilGps(tombol) {
@@ -611,13 +651,19 @@ document.addEventListener("error", e => {
   const im = e.target;
   if (im.tagName === "IMG" && im.dataset.drive) { im.src = srcDriveCadangan(im.dataset.drive); delete im.dataset.drive; }
 }, true);
-$("#dlgTemuan").addEventListener("close", () => { terbuka = null; bersihFoto(); if (rute()[1]) history.replaceState(null, "", "#/temuan"); gambar(); });
+$("#dlgTemuan").addEventListener("close", () => { terbuka = null; bersihFoto(); if (rute()[0] === "temuan" && rute()[1]) history.replaceState(null, "", "#/temuan"); gambar(); });
 
-let halLama = rute()[0];
+let halLama = rute()[0], tadi = null;       /* tempat terakhir di halaman sebelum sebuah aplikasi dibuka */
 function pindah() {
-  const [hal, id] = rute();
+  const hal = rute()[0], id = hal === "temuan" ? rute()[1] : "";
+  if (hal === "buka" && halLama !== "buka") tadi = { hal: halLama, y: scrollY };
   gambar();
-  if (hal !== halLama) { scrollTo(0, 0); halLama = hal; }
+  if (hal !== halLama) {
+    const balik = halLama === "buka" && tadi?.hal === hal;
+    scrollTo({ top: balik ? tadi.y : 0, behavior: "instant" });
+    if (balik && aplikasiBuka) $(`#isi a[href="${CSS.escape(alamatDalam(aplikasiBuka))}"]`)?.focus({ preventScroll: true });
+    halLama = hal;
+  }
   if (id && peran && db) { if (terbuka?.id !== id) bukaTemuan(decodeURIComponent(id)); }
   else if (id && !peran && siapMasuk) dialogMasuk();
   else if (!id && $("#dlgTemuan").open) $("#dlgTemuan").close();
@@ -675,7 +721,7 @@ gambar();
 try {
   db = await bukaData();
   db.pantauPublik(d => {
-    publik = lengkapiPublik(d); simpanan("gusit-publik", publik); gambar(); perbaruiLogo(publik.tautan, gambar);
+    publik = lengkapiPublik(d); publikSiap = true; simpanan("gusit-publik", publik); gambar(); perbaruiLogo(publik.tautan, gambar);
     if (alamatSiaga(publik) !== siaga?.url) muatSiaga();
   }, () => {});
   let peranLama;

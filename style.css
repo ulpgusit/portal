@@ -239,6 +239,20 @@ textarea{min-height:92px;resize:vertical;display:block}
 .ringkas a,.ringkas div{display:flex;gap:14px;align-items:center;height:100%;padding:11px 10px;border-radius:14px;text-decoration:none;transition:background .2s}.ringkas a:hover{background:var(--langit)}
 .ringkas b{display:block;font-weight:600;line-height:1.3}.ringkas small{display:block;color:var(--redup);font-size:15px;line-height:1.35}
 .ringkas a:hover b{text-decoration:underline;text-underline-offset:3px}
+/* tanda link yang membuka tab baru */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.keluar{position:relative;color:var(--redup)}.keluar svg{display:block;width:17px;height:17px}
+.ringkas a .keluar,.sisi a .keluar{margin-left:auto;flex:none}
+.ubin a{position:relative}.ubin a .keluar{position:absolute;right:8px;top:8px}
+/* aplikasi yang dibuka di dalam portal */
+[data-hal=buka]{height:100dvh;overflow:hidden}[data-hal=buka] .rangka{min-height:0}[data-hal=buka] .sisi{height:auto;align-self:stretch}[data-hal=buka] .kaki,[data-hal=buka] .lapor-apung{display:none}
+.bingkai{flex:1;min-height:0;display:flex;flex-direction:column;background:#fff}
+.bingkai-atas{display:flex;align-items:center;gap:10px;flex:none;min-height:50px;padding:2px 14px 2px 8px;border-bottom:1px solid var(--garis)}
+.bingkai-atas b{flex:1;min-width:0;font-weight:600;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bingkai-atas img{border-radius:7px;object-fit:cover}
+.bingkai-atas a,.bingkai-atas button{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:10px;background:none;color:var(--tinta);text-decoration:none;transition:background .2s}.bingkai-atas a:hover,.bingkai-atas button:hover{background:var(--langit)}
+.bingkai-atas .balik{display:flex;align-items:center;gap:4px;width:auto;padding:0 14px 0 6px;font-weight:600}
+.bingkai-isi{position:relative;flex:1;min-height:0}.bingkai-isi .kosong{padding:28px 26px}.bingkai-isi.siap .kosong{display:none}
+.bingkai iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.bingkai-isi.siap iframe{background:#fff}
 /* saklar kartu, meniru posisi masuk dan lepas pada PMT */
 .saklar{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 4px;border:0;background:none;font-weight:600}
 .saklar i{position:relative;width:54px;height:30px;border:2.500px solid var(--redup);border-radius:6px;background:#fff}
@@ -273,13 +287,15 @@ textarea{min-height:92px;resize:vertical;display:block}
   .tirai{display:block;position:fixed;z-index:25;inset:0;border:0;background:#040b1ca6;opacity:0;pointer-events:none;transition:opacity .3s}
   .menu-buka .tirai{opacity:1;pointer-events:auto}.menu-buka{overflow:hidden}
   .papan{padding-inline:18px}
+  /* tablet dan HP: aplikasi memenuhi layar, hanya bilah tipis untuk kembali yang tersisa */
+  body[data-hal=buka]{padding-bottom:env(safe-area-inset-bottom)}[data-hal=buka] .bilah{display:none}[data-hal=buka] .sisi{height:100dvh}
 }
 @media (max-width:860px){.papan{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:620px){
   :root{--bar:58px}
   html{scroll-padding-top:122px}
   body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
-  body.tanpa-lapor{padding-bottom:0}
+  body.tanpa-lapor:not([data-hal=buka]){padding-bottom:0}
   .bilah-isi{gap:6px}.bilah-isi:not(.lebar){flex-wrap:wrap;height:auto;padding:7px 12px 10px 6px}.merek{gap:8px;font-size:19px}.lambang{width:34px;height:34px}
   .akun{max-width:110px;padding:0 15px;margin-left:auto}.cari{order:9;flex:1 1 100%;margin-left:6px}.adm-bilah .menu a{padding:0 10px}
   .papan{gap:14px;padding:6px 12px 28px}.kol{gap:14px}
@@ -299,6 +315,7 @@ textarea{min-height:92px;resize:vertical;display:block}
   .lapor-apung{display:block;position:fixed;z-index:15;inset:auto 14px calc(12px + env(safe-area-inset-bottom));min-height:54px;border:0;border-radius:27px;background:var(--kuning);font-weight:600;font-size:18px;box-shadow:0 4px 18px #040b1c80}
   .tanpa-lapor .lapor-apung{display:none}
   .pesan{bottom:80px}
+  .bingkai-atas{gap:4px;padding-right:6px}.bingkai-atas img{display:none}
   .atur li{grid-template-columns:auto minmax(0,1fr)}.atur.polos li{grid-template-columns:minmax(0,1fr)}.atur .tombol{grid-column:1/-1;justify-content:start}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after,::details-content{animation:none!important;transition:none!important}}

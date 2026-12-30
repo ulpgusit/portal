@@ -1,7 +1,7 @@
 /* Halaman admin: kartu beranda, link, pengumuman, pengaturan, dan cadangan. Bagian piket ada di admin-piket.js. */
 import { UMUM_AWAL } from "./config.js";
 import { bukaData, MODE_COBA } from "./data.js";
-import { $, esc, urlAman, hariIni, tglPendek, idBaru, pesan, tulis, artiGalat, IKON, IKON_LINK, ikon, KARTU, kartuNyala, lengkapiPublik, perKategori, logoLink, gambarLogo } from "./util.js";
+import { $, esc, urlAman, hariIni, tglPendek, idBaru, pesan, tulis, artiGalat, IKON, IKON_LINK, ikon, KARTU, kartuNyala, lengkapiPublik, perKategori, logoLink, gambarLogo, aplikasiKita, bukaDalam } from "./util.js";
 import { pasang, terimaPiket, berhentiPiket, tabPiket, aksiPiket, kirimPiket } from "./admin-piket.js";
 
 let db, peran = null, publik = lengkapiPublik(null), umum = UMUM_AWAL, pengumuman = [], berhenti = [], siap = false, yakin = "", belum = new Set();
@@ -39,7 +39,7 @@ const tabLink = () => `<p class="redup">Urutan di sini sama dengan urutan di ber
   const t = publik[k] || [];
   return `<section style="margin-top:26px"><div class="kepala"><h2>${n}</h2><button class="tbl utama" type="button" data-aksi="link-baru" data-id="${k}">${IKON.tambah} Tambah link</button></div>
     ${t.length ? perKategori(t).map(([kat, isi]) => `${t.some(l => l.kat) ? `<h3 class="kat">${esc(kat || "Lainnya")}</h3>` : ""}<ul class="atur">${isi.map((l, i) => `<li><span class="muka${l.tampil === false ? " mati" : ""}">${logoLink(l) ? gambarLogo(logoLink(l), 44) : ikon(l.ikon)}</span>
-      <div class="${l.tampil === false ? "mati" : ""}"><b>${esc(l.nama)}</b><small>${esc(l.url) || "Alamat belum diisi"}</small>${l.tampil === false ? "<small>Disembunyikan dari beranda</small>" : ""}</div>
+      <div class="${l.tampil === false ? "mati" : ""}"><b>${esc(l.nama)}</b><small>${esc(l.url) || "Alamat belum diisi"}</small>${bukaDalam(l) ? "<small>Dibuka di dalam portal</small>" : ""}${l.tampil === false ? "<small>Disembunyikan dari beranda</small>" : ""}</div>
       <div class="tombol">${kotak("link-naik", l.id, IKON.naik, `Naikkan ${l.nama}`, !i)}${kotak("link-turun", l.id, IKON.turun, `Turunkan ${l.nama}`, i === isi.length - 1)}
       <button class="tbl" type="button" data-aksi="link-ubah" data-id="${esc(l.id)}">Ubah</button><button class="tbl hapus" type="button" data-aksi="link-hapus" data-id="${esc(l.id)}">${yakin === l.id ? "Yakin hapus?" : "Hapus"}</button></div></li>`).join("")}</ul>`).join("") : `<p class="kosong">Belum ada link. Tekan Tambah link untuk mulai.</p>`}</section>`;
 }).join("");
@@ -54,6 +54,7 @@ function dialogLink(id, di = DAFTAR.find(([k]) => (publik[k] || []).some(x => x.
     <div><label class="k" for="aKat">Kategori</label><input id="aKat" name="kat" maxlength="40" list="aKatPilih" value="${esc(l.kat)}"><datalist id="aKatPilih">${[...new Set(semuaLink().map(x => x.kat).filter(Boolean))].map(k => `<option value="${esc(k)}">`).join("")}</datalist><p class="bantu">Boleh kosong. Ketik nama baru untuk membuat kategori baru.</p></div>
     <fieldset><legend>Ikon</legend><div class="pilihikon">${IKON_LINK.map(k => `<label><input type="radio" name="ikon" value="${k}" aria-label="${k}"${k === l.ikon ? " checked" : ""}><span>${ikon(k)}</span></label>`).join("")}</div></fieldset>
     <div><label class="k" for="aLogo">Alamat gambar logo</label><input id="aLogo" name="logo" inputmode="url" maxlength="500" value="${esc(l.logo)}" placeholder="https://"><p class="bantu">Boleh kosong. Aplikasi di ulpgusit.github.io otomatis memakai logo situsnya. Yang lain memakai ikon di atas.</p></div>
+    <div><label class="centang"><input type="checkbox" name="dalam"${bukaDalam(l) ? " checked" : ""}> Buka di dalam portal</label><p class="bantu">Aplikasi di ulpgusit.github.io selalu bisa. Situs lain bisa menolak, misalnya Google Drive dan aplikasi PLN. Setelah menyimpan, coba buka dari beranda. Bila kosong, matikan lagi.</p></div>
     <label class="centang"><input type="checkbox" name="tampil"${l.tampil === false ? "" : " checked"}> Tampilkan di beranda</label>
     <p class="galat" role="alert"></p><div class="dlg-aksi" style="margin:0"><button class="tbl utama">Simpan link</button><button class="tbl" type="button" data-aksi="tutup">Batal</button></div></form>`;
   $("#dlg").showModal();
@@ -63,10 +64,11 @@ async function simpanLink(form) {
   let u = f.url.trim();
   if (u && !/^[a-z][a-z0-9+.-]*:/i.test(u)) u = "https://" + u;
   if (u && !(u = urlAman(u))) throw new Error("Alamat tidak dikenali. Contoh yang benar: https://ngasiik.netlify.app/");
+  if (f.dalam && u.startsWith("http:") && !aplikasiKita(u)) throw new Error("Alamat http:// tidak bisa dibuka di dalam portal. Matikan pilihan Buka di dalam portal.");
   const logo = f.logo.trim();
   if (logo && !urlAman(logo)) throw new Error("Alamat gambar logo harus diawali https://");
   if (!f.nama.trim()) throw new Error("Isi namanya.");
-  const l = { id: form.dataset.id || idBaru(), nama: f.nama.trim(), ket: f.ket.trim(), kat: f.kat.trim(), url: u, ikon: f.ikon || "tautan", tampil: !!f.tampil, ...(logo && { logo }) };
+  const l = { id: form.dataset.id || idBaru(), nama: f.nama.trim(), ket: f.ket.trim(), kat: f.kat.trim(), url: u, ikon: f.ikon || "tautan", tampil: !!f.tampil, dalam: !!f.dalam, ...(logo && { logo }) };
   const baru = {};
   for (const [k] of DAFTAR) {
     const t = [...(publik[k] || [])], i = t.findIndex(x => x.id === l.id);
@@ -178,6 +180,12 @@ document.addEventListener("click", async e => {
       case "unduh": a.disabled = true; try { await unduh(); } finally { a.disabled = false; } break;
     }
   } catch (x) { pesan(artiGalat(x), true); }
+});
+/* Pilihan "Buka di dalam portal" mengikuti alamat yang diketik, sampai admin mengubahnya sendiri. */
+document.addEventListener("input", e => {
+  const k = e.target.form?.elements?.dalam;
+  if (e.target.name === "dalam") e.target.dataset.dipilih = 1;
+  else if (e.target.id === "aUrl" && k && !k.dataset.dipilih) k.checked = aplikasiKita(e.target.value.trim());
 });
 $("#keluar").addEventListener("click", () => db.keluar());
 document.addEventListener("submit", async e => {

@@ -9,6 +9,11 @@ export function urlAman(u) {
   try { const x = new URL(String(u).trim()); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch { return ""; }
 }
 
+/* Aplikasi kita sendiri, pasti bisa tampil di dalam portal. Situs lain bisa saja menolak. */
+export const aplikasiKita = u => /^https:\/\/ulpgusit\.github\.io\//.test(urlAman(u)) || (!!urlAman(u) && new URL(urlAman(u)).origin === location.origin);
+/** Apakah link dibuka di dalam portal. Pilihan admin didahulukan. Alamat http tidak pernah bisa, karena browser memblokirnya. */
+export const bukaDalam = l => aplikasiKita(l.url) ? l.dalam !== false : urlAman(l.url).startsWith("https:") && l.dalam === true;
+
 const TZ = "Asia/Jakarta";
 export const hariIni = (ms = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(ms);
 export const tglPanjang = ms => new Intl.DateTimeFormat("id-ID", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(ms);
@@ -152,6 +157,8 @@ export const IKON = {
   kalender: I('<rect x="4" y="5.500" width="16" height="14.500" rx="2"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/>'),
   corong: I('<path d="M4 10v4h3.500L14 18.500v-13L7.500 10z"/><path d="M17 9.500a3.500 3.500 0 0 1 0 5M19.500 7a7 7 0 0 1 0 10"/>'),
   atur: I('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+  keluar: I('<path d="M8 16 17 7M9.500 7H17v7.500"/>'),
+  ulang: I('<path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400L20 9"/><path d="M20 4.500V9h-4.500"/>'),
   tambah: I('<path d="M12 5v14M5 12h14"/>'),
   tutup: I('<path d="m6 6 12 12M18 6 6 18"/>'),
   kamera: I('<path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.300"/>'),
